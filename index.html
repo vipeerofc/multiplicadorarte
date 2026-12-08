@@ -155,10 +155,15 @@
                 </div>
             </div>
 
-            <!-- Botão de Gerar PDF -->
-            <button id="generatePdfBtn" class="w-full bg-indigo-600 text-white font-semibold py-3 px-4 rounded-lg hover:bg-indigo-700 transition duration-200 shadow disabled:bg-gray-400 disabled:cursor-not-allowed" disabled>
-                Gerar PDF Pronto (Alta Resolução)
-            </button>
+            <!-- Botões de Gerar PDF -->
+            <div class="space-y-2 pt-2 border-t">
+                <button id="generatePdfBtn" class="w-full bg-indigo-600 text-white font-semibold py-3 px-4 rounded-lg hover:bg-indigo-700 transition duration-200 shadow disabled:bg-gray-400 disabled:cursor-not-allowed text-sm" disabled>
+                    Gerar PDF (Alta Resolução Máxima)
+                </button>
+                <button id="generateOptimizedPdfBtn" class="w-full bg-teal-600 text-white font-semibold py-2.5 px-4 rounded-lg hover:bg-teal-700 transition duration-200 shadow disabled:bg-gray-400 disabled:cursor-not-allowed text-sm flex items-center justify-center gap-1.5" disabled>
+                    <span>⚡</span> <span>Baixar Reduzido (300 DPI Leve)</span>
+                </button>
+            </div>
         </div>
 
         <!-- Painel de Preview -->
@@ -239,6 +244,7 @@
         const photoSizeSelect = document.getElementById('photoSize');
         const previewContainer = document.getElementById('previewContainer');
         const generatePdfBtn = document.getElementById('generatePdfBtn');
+        const generateOptimizedPdfBtn = document.getElementById('generateOptimizedPdfBtn');
         const statsInfo = document.getElementById('statsInfo');
 
         const sheetBgColor = document.getElementById('sheetBgColor');
@@ -269,6 +275,11 @@
         let isCropping = false;
         let activeHandle = null;
         let startMouseX, startMouseY, startBoxX, startBoxY, startBoxW, startBoxH;
+
+        function setPdfButtonsDisabled(disabled) {
+            generatePdfBtn.disabled = disabled;
+            generateOptimizedPdfBtn.disabled = disabled;
+        }
 
         sheetBgColor.addEventListener('input', (e) => { sheetBgColorText.value = e.target.value; updatePreview(); });
         sheetBgColorText.addEventListener('input', (e) => { if (/^#[0-9A-F]{6}$/i.test(e.target.value)) { sheetBgColor.value = e.target.value; updatePreview(); } });
@@ -305,7 +316,6 @@
                 imgData.offsetX = 0;
                 imgData.offsetY = 0;
 
-                // Verifica se as dimensões da imagem original exigem rotação para combinar com a célula
                 const isImgLandscape = imgData.naturalW > imgData.naturalH;
                 if (isImgLandscape !== targetIsLandscape) {
                     imgData.isRotated = true;
@@ -346,7 +356,7 @@
             loadedImages = [];
             clearAllFilesBtn.classList.add('hidden');
             updatePreview();
-            generatePdfBtn.disabled = true;
+            setPdfButtonsDisabled(true);
         };
 
         async function handleFiles(files) {
@@ -359,7 +369,7 @@
             }
             if (loadedImages.length > 0) clearAllFilesBtn.classList.remove('hidden');
             updatePreview();
-            generatePdfBtn.disabled = loadedImages.length === 0;
+            setPdfButtonsDisabled(loadedImages.length === 0);
         }
 
         function processImageFile(file, name = 'Imagem') {
@@ -630,7 +640,7 @@
                             e.stopPropagation();
                             loadedImages.splice(dataIndex, 1);
                             updatePreview();
-                            generatePdfBtn.disabled = loadedImages.length === 0;
+                            setPdfButtonsDisabled(loadedImages.length === 0);
                         };
                         cell.appendChild(itemDeleteBtn);
                     }
@@ -782,140 +792,167 @@
             cropModal.classList.add('hidden');
         };
 
-        // Geração do PDF final (Alta Resolução e Alta Performance)
-        generatePdfBtn.addEventListener('click', async () => {
+        // Função unificada de exportação (mantém medidas físicas exatas em mm)
+        async function exportPdf({ resMultiplier, jpegQuality, suffix }) {
             if (loadedImages.length === 0) return;
-            const layout = calculateLayout();
-            const mmToPt = 2.83465;
-            const scalePct = parseInt(scaleRange.value) / 100;
 
-            const docDefinition = {
-                pageSize: { width: layout.paper.width * mmToPt, height: layout.paper.height * mmToPt },
-                pageOrientation: 'portrait',
-                pageMargins: [layout.marginLeft * mmToPt, layout.marginTop * mmToPt, 0, 0],
-                background: () => [{
-                    canvas: [{ type: 'rect', x: 0, y: 0, w: layout.paper.width * mmToPt, h: layout.paper.height * mmToPt, color: sheetBgColor.value }]
-                }],
-                content: [],
-                defaultStyle: { font: 'Roboto' }
-            };
+            setPdfButtonsDisabled(true);
+            const origMaxText = generatePdfBtn.textContent;
+            const origOptHTML = generateOptimizedPdfBtn.innerHTML;
+            generatePdfBtn.textContent = 'Gerando PDF...';
+            generateOptimizedPdfBtn.innerHTML = '<span>⏳</span> <span>Processando...</span>';
 
-            const qtyVal = parseInt(customQty.value);
-            const isMultiplicatorMode = isCustomSizeActive && qtyVal > 0;
-            const totalPasses = isMultiplicatorMode ? 2 : Math.ceil(loadedImages.length / layout.perPage);
+            try {
+                const layout = calculateLayout();
+                const mmToPt = 2.83465;
+                const scalePct = parseInt(scaleRange.value) / 100;
 
-            for (let passIndex = 0; passIndex < totalPasses; passIndex++) {
-                let pageTableBody = [];
-                let currentRow = [];
-                const startIndex = isMultiplicatorMode ? 0 : (passIndex * layout.perPage);
-                const endIndex = isMultiplicatorMode ? layout.perPage : Math.min(startIndex + layout.perPage, loadedImages.length);
-
-                const hasCropMarks = isMultiplicatorMode && passIndex === 0;
-
-                for (let i = startIndex; i < endIndex; i++) {
-                    const dataIndex = isMultiplicatorMode ? 0 : i;
-                    const imgData = loadedImages[dataIndex];
-                    if (!imgData) continue;
-                    
-                    const canvas = document.createElement('canvas');
-                    const ctx = canvas.getContext('2d');
-                    
-                    const highResMultiplier = 40; 
-                    canvas.width = Math.round(layout.photoW * highResMultiplier);
-                    canvas.height = Math.round(layout.photoH * highResMultiplier);
-
-                    ctx.fillStyle = bleedBgColor.value;
-                    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-                    let sourceSrc = (imgData.mode === 'crop' && imgData.croppedSrc) ? imgData.croppedSrc : imgData.src;
-                    if (imgData.isRotated) sourceSrc = await getRotatedImage(imgData);
-
-                    const img = new Image();
-                    img.src = sourceSrc;
-                    await new Promise(r => { img.onload = r; });
-
-                    if (imgData.mode === 'fit') {
-                        const dw = canvas.width * scalePct;
-                        const dh = canvas.height * scalePct;
-                        const dx = (canvas.width - dw) / 2;
-                        const dy = (canvas.height - dh) / 2;
-                        ctx.drawImage(img, dx, dy, dw, dh);
-                    } else {
-                        const cellW = canvas.width * scalePct;
-                        const cellH = canvas.height * scalePct;
-                        const natW = imgData.naturalW || img.naturalWidth;
-                        const natH = imgData.naturalH || img.naturalHeight;
-                        const ratio = Math.min(cellW / natW, cellH / natH);
-
-                        const renderW = natW * ratio;
-                        const renderH = natH * ratio;
-                        
-                        const offsetXPt = ((imgData.offsetX || 0) / 3.2) * (highResMultiplier / layout.photoW);
-                        const offsetYPt = ((imgData.offsetY || 0) / 3.2) * (highResMultiplier / layout.photoH);
-
-                        const dx = ((cellW - renderW) / 2) + offsetXPt;
-                        const dy = ((cellH - renderH) / 2) + offsetYPt;
-
-                        ctx.drawImage(img, dx, dy, renderW, renderH);
-                    }
-
-                    if (hasCropMarks) {
-                        ctx.strokeStyle = '#9ca3af'; 
-                        ctx.lineWidth = 1.5 * (highResMultiplier / 10); 
-                        const len = 15 * (highResMultiplier / 10); 
-
-                        // Canto Superior Esquerdo
-                        ctx.beginPath(); ctx.moveTo(0, len); ctx.lineTo(0, 0); ctx.lineTo(len, 0); ctx.stroke();
-                        // Canto Superior Direito
-                        ctx.beginPath(); ctx.moveTo(canvas.width - len, 0); ctx.lineTo(canvas.width, 0); ctx.lineTo(canvas.width, len); ctx.stroke();
-                        // Canto Inferior Esquerdo
-                        ctx.beginPath(); ctx.moveTo(0, canvas.height - len); ctx.lineTo(0, canvas.height); ctx.lineTo(len, canvas.height); ctx.stroke();
-                        // Canto Inferior Direito
-                        ctx.beginPath(); ctx.moveTo(canvas.width - len, canvas.height); ctx.lineTo(canvas.width, canvas.height); ctx.lineTo(canvas.width, canvas.height - len); ctx.stroke();
-                    }
-
-                    currentRow.push({
-                        image: canvas.toDataURL('image/jpeg', 0.98),
-                        width: layout.photoW * mmToPt,
-                        height: layout.photoH * mmToPt,
-                        alignment: 'center'
-                    });
-
-                    if (currentRow.length === layout.cols || i === endIndex - 1) {
-                        while (currentRow.length < layout.cols) {
-                            currentRow.push({ text: '', width: layout.photoW * mmToPt });
-                        }
-                        pageTableBody.push([...currentRow]);
-                        currentRow = [];
-                    }
-                }
-
-                const tableLayoutConfig = hasCropMarks ? {
-                    hLineWidth: () => 0.5,
-                    vLineWidth: () => 0.5,
-                    hLineColor: () => '#d1d5db',
-                    vLineColor: () => '#d1d5db',
-                    paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0
-                } : {
-                    hLineWidth: () => 0,
-                    vLineWidth: () => 0,
-                    hLineColor: () => null,
-                    vLineColor: () => null,
-                    paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0
+                const docDefinition = {
+                    pageSize: { width: layout.paper.width * mmToPt, height: layout.paper.height * mmToPt },
+                    pageOrientation: 'portrait',
+                    pageMargins: [layout.marginLeft * mmToPt, layout.marginTop * mmToPt, 0, 0],
+                    background: () => [{
+                        canvas: [{ type: 'rect', x: 0, y: 0, w: layout.paper.width * mmToPt, h: layout.paper.height * mmToPt, color: sheetBgColor.value }]
+                    }],
+                    content: [],
+                    defaultStyle: { font: 'Roboto' }
                 };
 
-                docDefinition.content.push({
-                    table: { body: pageTableBody },
-                    layout: tableLayoutConfig
-                });
+                const qtyVal = parseInt(customQty.value);
+                const isMultiplicatorMode = isCustomSizeActive && qtyVal > 0;
+                const totalPasses = isMultiplicatorMode ? 2 : Math.ceil(loadedImages.length / layout.perPage);
 
-                if (passIndex < totalPasses - 1) {
-                    docDefinition.content.push({ text: '', pageBreak: 'after' });
+                for (let passIndex = 0; passIndex < totalPasses; passIndex++) {
+                    let pageTableBody = [];
+                    let currentRow = [];
+                    const startIndex = isMultiplicatorMode ? 0 : (passIndex * layout.perPage);
+                    const endIndex = isMultiplicatorMode ? layout.perPage : Math.min(startIndex + layout.perPage, loadedImages.length);
+
+                    const hasCropMarks = isMultiplicatorMode && passIndex === 0;
+
+                    for (let i = startIndex; i < endIndex; i++) {
+                        const dataIndex = isMultiplicatorMode ? 0 : i;
+                        const imgData = loadedImages[dataIndex];
+                        if (!imgData) continue;
+                        
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+                        
+                        canvas.width = Math.round(layout.photoW * resMultiplier);
+                        canvas.height = Math.round(layout.photoH * resMultiplier);
+
+                        ctx.imageSmoothingEnabled = true;
+                        ctx.imageSmoothingQuality = 'high';
+
+                        ctx.fillStyle = bleedBgColor.value;
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                        let sourceSrc = (imgData.mode === 'crop' && imgData.croppedSrc) ? imgData.croppedSrc : imgData.src;
+                        if (imgData.isRotated) sourceSrc = await getRotatedImage(imgData);
+
+                        const img = new Image();
+                        img.src = sourceSrc;
+                        await new Promise(r => { img.onload = r; });
+
+                        if (imgData.mode === 'fit') {
+                            const dw = canvas.width * scalePct;
+                            const dh = canvas.height * scalePct;
+                            const dx = (canvas.width - dw) / 2;
+                            const dy = (canvas.height - dh) / 2;
+                            ctx.drawImage(img, dx, dy, dw, dh);
+                        } else {
+                            const cellW = canvas.width * scalePct;
+                            const cellH = canvas.height * scalePct;
+                            const natW = imgData.naturalW || img.naturalWidth;
+                            const natH = imgData.naturalH || img.naturalHeight;
+                            const ratio = Math.min(cellW / natW, cellH / natH);
+
+                            const renderW = natW * ratio;
+                            const renderH = natH * ratio;
+                            
+                            const offsetXPt = ((imgData.offsetX || 0) / 3.2) * (resMultiplier / layout.photoW);
+                            const offsetYPt = ((imgData.offsetY || 0) / 3.2) * (resMultiplier / layout.photoH);
+
+                            const dx = ((cellW - renderW) / 2) + offsetXPt;
+                            const dy = ((cellH - renderH) / 2) + offsetYPt;
+
+                            ctx.drawImage(img, dx, dy, renderW, renderH);
+                        }
+
+                        if (hasCropMarks) {
+                            ctx.strokeStyle = '#9ca3af'; 
+                            ctx.lineWidth = Math.max(1, 1.5 * (resMultiplier / 10)); 
+                            const len = 15 * (resMultiplier / 10); 
+
+                            // Canto Superior Esquerdo
+                            ctx.beginPath(); ctx.moveTo(0, len); ctx.lineTo(0, 0); ctx.lineTo(len, 0); ctx.stroke();
+                            // Canto Superior Direito
+                            ctx.beginPath(); ctx.moveTo(canvas.width - len, 0); ctx.lineTo(canvas.width, 0); ctx.lineTo(canvas.width, len); ctx.stroke();
+                            // Canto Inferior Esquerdo
+                            ctx.beginPath(); ctx.moveTo(0, canvas.height - len); ctx.lineTo(0, canvas.height); ctx.lineTo(len, canvas.height); ctx.stroke();
+                            // Canto Inferior Direito
+                            ctx.beginPath(); ctx.moveTo(canvas.width - len, canvas.height); ctx.lineTo(canvas.width, canvas.height); ctx.lineTo(canvas.width, canvas.height - len); ctx.stroke();
+                        }
+
+                        currentRow.push({
+                            image: canvas.toDataURL('image/jpeg', jpegQuality),
+                            width: layout.photoW * mmToPt,
+                            height: layout.photoH * mmToPt,
+                            alignment: 'center'
+                        });
+
+                        if (currentRow.length === layout.cols || i === endIndex - 1) {
+                            while (currentRow.length < layout.cols) {
+                                currentRow.push({ text: '', width: layout.photoW * mmToPt });
+                            }
+                            pageTableBody.push([...currentRow]);
+                            currentRow = [];
+                        }
+                    }
+
+                    const tableLayoutConfig = hasCropMarks ? {
+                        hLineWidth: () => 0.5,
+                        vLineWidth: () => 0.5,
+                        hLineColor: () => '#d1d5db',
+                        vLineColor: () => '#d1d5db',
+                        paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0
+                    } : {
+                        hLineWidth: () => 0,
+                        vLineWidth: () => 0,
+                        hLineColor: () => null,
+                        vLineColor: () => null,
+                        paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0
+                    };
+
+                    docDefinition.content.push({
+                        table: { body: pageTableBody },
+                        layout: tableLayoutConfig
+                    });
+
+                    if (passIndex < totalPasses - 1) {
+                        docDefinition.content.push({ text: '', pageBreak: 'after' });
+                    }
                 }
-            }
 
-            const fileName = isMultiplicatorMode ? `gabarito_multiplicador_2_paginas_${layout.paper.name}.pdf` : `imposicao_completa_${layout.paper.name}.pdf`;
-            pdfMake.createPdf(docDefinition).download(fileName);
+                const baseName = isMultiplicatorMode 
+                    ? `gabarito_multiplicador_2_paginas_${layout.paper.name}` 
+                    : `imposicao_completa_${layout.paper.name}`;
+                pdfMake.createPdf(docDefinition).download(`${baseName}${suffix}.pdf`);
+            } finally {
+                generatePdfBtn.textContent = origMaxText;
+                generateOptimizedPdfBtn.innerHTML = origOptHTML;
+                setPdfButtonsDisabled(loadedImages.length === 0);
+            }
+        }
+
+        // Botão 1: Alta Resolução Máxima (~1016 DPI, JPEG 98%)
+        generatePdfBtn.addEventListener('click', () => {
+            exportPdf({ resMultiplier: 40, jpegQuality: 0.98, suffix: '' });
+        });
+
+        // Botão 2: Reduzido Otimizado (300 DPI exatos, JPEG 85%, mesmo tamanho físico em mm)
+        generateOptimizedPdfBtn.addEventListener('click', () => {
+            exportPdf({ resMultiplier: 11.81, jpegQuality: 0.85, suffix: '_300dpi_leve' });
         });
     </script>
 </body>
