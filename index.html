@@ -345,7 +345,7 @@
                             <!-- Slot Verso (Pág 2) -->
                             <div class="theme-panel border rounded-lg p-2.5 space-y-2">
                                 <div class="flex items-center justify-between gap-2">
-                                    <span class="text-xs font-bold theme-text-main">Verso (Pág 2)</span>
+                                    <span class="text-xs font-bold theme-text-main">Verso (Pág 2 — Sem Linha)</span>
                                 </div>
                                 <div id="backFileName" class="text-[11px] theme-text-muted truncate">Pág 2 do documento ou sem 2ª pág.</div>
                                 <div class="grid grid-cols-3 gap-2 items-center pt-1">
@@ -1757,7 +1757,7 @@
         // Sequência Frente/Verso no Multiplicador:
         // 1) Frente COM linha de corte (Pág 1)
         // 2) Frente SEM linha de corte (Pág 1 sem linha)
-        // 3) Verso (Pág 2)
+        // 3) Verso (Pág 2) — SEM linha de corte
         function getFrontBackSheetsSpec() {
             const specs = [];
             const activeFront = frontItem || loadedImages[0];
@@ -1791,14 +1791,14 @@
 
             if (backItem) {
                 specs.push({
-                    badgeText: '📄 PÁG 2 — VERSO',
+                    badgeText: '📄 PÁG 2 — VERSO (SEM LINHA)',
                     imgData: backItem,
                     scalePct: bScale,
                     bleedColor: backBleedColor.value,
                     sheetColor: backSheetColor.value,
-                    showGridBorders: true,
-                    showCropMarks: true,
-                    withPdfCropMarks: true,
+                    showGridBorders: false,
+                    showCropMarks: false,
+                    withPdfCropMarks: false,
                     editTargetType: 'back'
                 });
             }
@@ -2181,6 +2181,7 @@
 
                 if (isMultiplicatorMode && isFrontBackActive) {
                     const pagesToBuild = getFrontBackSheetsSpec();
+                    const pageColors = pagesToBuild.map(p => p.sheetColor);
                     const fbContent = [];
 
                     for (let idx = 0; idx < pagesToBuild.length; idx++) {
@@ -2190,16 +2191,6 @@
                             scalePct: p.scalePct,
                             bleedColor: p.bleedColor,
                             withCropMarks: p.withPdfCropMarks
-                        });
-                        fbContent.push({
-                            canvas: [{
-                                type: 'rect',
-                                x: -layout.marginLeft * mmToPt,
-                                y: -layout.marginTop * mmToPt,
-                                w: layout.paper.width * mmToPt,
-                                h: layout.paper.height * mmToPt,
-                                color: p.sheetColor
-                            }]
                         });
                         fbContent.push(tbl);
                         if (idx < pagesToBuild.length - 1) {
@@ -2211,6 +2202,16 @@
                         pageSize: { width: layout.paper.width * mmToPt, height: layout.paper.height * mmToPt },
                         pageOrientation: 'portrait',
                         pageMargins: [layout.marginLeft * mmToPt, layout.marginTop * mmToPt, 0, 0],
+                        background: (currentPage) => [{
+                            canvas: [{
+                                type: 'rect',
+                                x: 0,
+                                y: 0,
+                                w: layout.paper.width * mmToPt,
+                                h: layout.paper.height * mmToPt,
+                                color: pageColors[currentPage - 1] || sheetBgColor.value
+                            }]
+                        }],
                         content: fbContent,
                         defaultStyle: { font: 'Roboto' }
                     };
