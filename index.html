@@ -1083,9 +1083,11 @@
             const existingImages = mosaicCellsData.map(c => c.imgObj).filter(Boolean);
             if (seedFromLoaded && existingImages.length === 0 && loadedImages.length > 0) {
                 loadedImages.forEach(item => {
-                    const img = new Image();
-                    img.src = item.src;
-                    existingImages.push(img);
+                    if (item.src) {
+                        const img = new Image();
+                        img.src = item.src;
+                        existingImages.push(img);
+                    }
                 });
             }
 
@@ -1456,9 +1458,9 @@
         });
 
         // ==========================================
-        // ARQUIVOS DE IMAGEM E PDF VETORIAL
+        // ARQUIVOS DE IMAGEM E PDF
         // ==========================================
-        function createArtRecord({ name, dataUrl, naturalW, naturalH, isVectorPdf = false, pdfBytes = null, pdfPageIndex = 0, svgMarkup = null }) {
+        function createArtRecord({ name, dataUrl, naturalW, naturalH, isVectorPdf = false, pdfBytes = null, pdfPageIndex = 0 }) {
             return {
                 name,
                 src: dataUrl,
@@ -1468,7 +1470,6 @@
                 isVectorPdf,
                 pdfBytes,
                 pdfPageIndex,
-                svgMarkup,
                 mode: 'real',
                 croppedSrc: null,
                 isRotated: false,
@@ -1506,45 +1507,32 @@
 
             for (let i = 1; i <= pdf.numPages; i++) {
                 const page = await pdf.getPage(i);
-                const viewport = page.getViewport({ scale: 1.0 });
+                const baseViewport = page.getViewport({ scale: 1.0 });
+                const targetScale = 300 / 72;
+                const maxPixels = 16000000;
+                const rawPixels = baseViewport.width * targetScale * baseViewport.height * targetScale;
+                const safeScale = rawPixels > maxPixels
+                    ? Math.sqrt(maxPixels / (baseViewport.width * baseViewport.height))
+                    : targetScale;
 
-                let svgMarkup = null;
-                try {
-                    if (typeof pdfjsLib.SVGGraphics === 'function') {
-                        const opList = await page.getOperatorList();
-                        const svgGfx = new pdfjsLib.SVGGraphics(page.commonObjs, page.objs);
-                        const svgElement = await svgGfx.getSVG(opList, viewport);
-                        svgElement.setAttribute('width', '100%');
-                        svgElement.setAttribute('height', '100%');
-                        svgElement.style.display = 'block';
-                        svgMarkup = svgElement.outerHTML;
-                    }
-                } catch (_) {
-                    svgMarkup = null;
-                }
+                const viewport = page.getViewport({ scale: Math.max(2.5, safeScale) });
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(viewport.width);
+                canvas.height = Math.round(viewport.height);
+                const ctx = canvas.getContext('2d');
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                await page.render({ canvasContext: ctx, viewport }).promise;
 
-                let fallbackDataUrl = '';
-                if (!svgMarkup) {
-                    const hiResViewport = page.getViewport({ scale: 4.1667 });
-                    const c = document.createElement('canvas');
-                    c.width = Math.round(hiResViewport.width);
-                    c.height = Math.round(hiResViewport.height);
-                    const ctx = c.getContext('2d');
-                    ctx.imageSmoothingEnabled = true;
-                    ctx.imageSmoothingQuality = 'high';
-                    await page.render({ canvasContext: ctx, viewport: hiResViewport }).promise;
-                    fallbackDataUrl = c.toDataURL('image/png');
-                }
-
+                const dataUrl = canvas.toDataURL('image/png');
                 records.push(createArtRecord({
                     name: `${file.name} - Pág ${i}`,
-                    dataUrl: fallbackDataUrl,
-                    naturalW: viewport.width,
-                    naturalH: viewport.height,
+                    dataUrl,
+                    naturalW: canvas.width,
+                    naturalH: canvas.height,
                     isVectorPdf: true,
                     pdfBytes,
-                    pdfPageIndex: i - 1,
-                    svgMarkup
+                    pdfPageIndex: i - 1
                 }));
             }
             return records;
@@ -1603,18 +1591,9 @@
         }
 
         async function getRotatedImage(imgData) {
-            if (imgData.isVectorPdf && imgData.svgMarkup && imgData.mode !== 'crop') {
-                return {
-                    isSvg: true,
-                    svgMarkup: imgData.svgMarkup,
-                    rotateDeg: 90,
-                    flipX: Boolean(imgData.flipped)
-                };
-            }
-
             return new Promise((resolve) => {
                 const img = new Image();
-                let activeSource = (imgData.mode === 'crop' && imgData.croppedSrc) ? imgData.croppedSrc : imgData.src;
+                const activeSource = (imgData.mode === 'crop' && imgData.croppedSrc) ? imgData.croppedSrc : imgData.src;
                 img.src = activeSource;
                 img.onload = () => {
                     const canvas = document.createElement('canvas');
@@ -1626,7 +1605,7 @@
                     ctx.rotate(Math.PI / 2);
                     if (imgData.flipped) ctx.scale(-1, 1);
                     ctx.drawImage(img, -img.width / 2, -img.height / 2);
-                    resolve({ isSvg: false, src: canvas.toDataURL('image/png') });
+                    resolve(canvas.toDataURL('image/png'));
                 };
             });
         }
@@ -1635,51 +1614,6 @@
             if (viewQuality === 'pixel') return 2.0;
             if (viewQuality === 'enhanced') return 3.2;
             return 5.0;
-        }
-
-        function buildArtVisualNode(imgData, { widthPx, heightPx, leftPx, topPx, isFit, rotateDeg = 0, flipX = false }) {
-            if (imgData.isVectorPdf && imgData.svgMarkup && imgData.mode !== 'crop') {
-                const host = document.createElement('div');
-                host.className = 'absolute select-none pointer-events-none flex items-center justify-center';
-                host.style.width = `${widthPx}px`;
-                host.style.height = `${heightPx}px`;
-                host.style.left = `${leftPx}px`;
-                host.style.top = `${topPx}px`;
-
-                const inner = document.createElement('div');
-                inner.innerHTML = imgData.svgMarkup;
-                const svgEl = inner.querySelector('svg');
-                if (svgEl) {
-                    svgEl.style.width = '100%';
-                    svgEl.style.height = '100%';
-                    if (isFit) {
-                        svgEl.setAttribute('preserveAspectRatio', 'none');
-                    }
-                    const transforms = [];
-                    if (rotateDeg) transforms.push(`rotate(${rotateDeg}deg)`);
-                    if (flipX) transforms.push('scaleX(-1)');
-                    if (transforms.length) svgEl.style.transform = transforms.join(' ');
-                    host.appendChild(svgEl);
-                    return host;
-                }
-            }
-
-            const img = document.createElement('img');
-            img.src = (imgData.mode === 'crop' && imgData.croppedSrc) ? imgData.croppedSrc : imgData.src;
-            img.className = isFit
-                ? 'absolute object-fill select-none pointer-events-none'
-                : 'absolute object-contain select-none pointer-events-none';
-            img.style.width = `${widthPx}px`;
-            img.style.height = `${heightPx}px`;
-            img.style.left = `${leftPx}px`;
-            img.style.top = `${topPx}px`;
-
-            const transforms = [];
-            if (rotateDeg) transforms.push(`rotate(${rotateDeg}deg)`);
-            if (flipX) transforms.push('scaleX(-1)');
-            if (transforms.length) img.style.transform = transforms.join(' ');
-
-            return img;
         }
 
         async function renderSheetElement({ layout, scaleFactor, sheetColor, badgeText, showGridBorders, showCropMarks, getCellArtConfig }) {
@@ -1734,41 +1668,52 @@
                     cell.appendChild(cropMarks);
                 }
 
+                // Wrapper cobre 100% da célula para que "Ajustar" expanda igualmente nos 4 lados
                 const imgWrapper = document.createElement('div');
-                imgWrapper.className = 'flex items-center justify-center overflow-hidden relative';
-                imgWrapper.style.width = `${scalePct * 100}%`;
-                imgWrapper.style.height = `${scalePct * 100}%`;
+                imgWrapper.className = 'relative overflow-hidden w-full h-full';
 
-                const cellW = layout.photoW * scaleFactor * scalePct;
-                const cellH = layout.photoH * scaleFactor * scalePct;
-                const effectiveNatW = imgData.isRotated ? (imgData.naturalH || 1000) : (imgData.naturalW || 1000);
-                const effectiveNatH = imgData.isRotated ? (imgData.naturalW || 1000) : (imgData.naturalH || 1000);
+                const img = document.createElement('img');
+                let imgSrc = (imgData.mode === 'crop' && imgData.croppedSrc) ? imgData.croppedSrc : imgData.src;
 
-                let renderW, renderH, leftPx, topPx;
-                if (imgData.mode === 'fit') {
-                    renderW = cellW;
-                    renderH = cellH;
-                    leftPx = 0;
-                    topPx = 0;
+                if (imgData.isRotated) {
+                    imgSrc = await getRotatedImage(imgData);
+                    img.src = imgSrc;
                 } else {
-                    const ratio = Math.min(cellW / effectiveNatW, cellH / effectiveNatH);
-                    renderW = effectiveNatW * ratio;
-                    renderH = effectiveNatH * ratio;
-                    leftPx = ((cellW - renderW) / 2) + (imgData.offsetX || 0);
-                    topPx = ((cellH - renderH) / 2) + (imgData.offsetY || 0);
+                    img.src = imgSrc;
+                    img.style.transform = imgData.flipped ? 'scaleX(-1)' : 'none';
                 }
 
-                const artNode = buildArtVisualNode(imgData, {
-                    widthPx: renderW,
-                    heightPx: renderH,
-                    leftPx,
-                    topPx,
-                    isFit: imgData.mode === 'fit',
-                    rotateDeg: imgData.isRotated ? 90 : 0,
-                    flipX: Boolean(imgData.flipped)
-                });
+                const pctW = scalePct * 100;
+                const pctH = scalePct * 100;
+                const pctLeft = (100 - pctW) / 2;
+                const pctTop = (100 - pctH) / 2;
 
-                imgWrapper.appendChild(artNode);
+                if (imgData.mode === 'fit') {
+                    img.className = 'absolute object-fill select-none pointer-events-none';
+                    img.style.width = `${pctW}%`;
+                    img.style.height = `${pctH}%`;
+                    img.style.left = `${pctLeft}%`;
+                    img.style.top = `${pctTop}%`;
+                } else {
+                    const cellW = layout.photoW * scaleFactor * scalePct;
+                    const cellH = layout.photoH * scaleFactor * scalePct;
+                    const natW = imgData.naturalW || 1000;
+                    const natH = imgData.naturalH || 1000;
+                    const ratio = Math.min(cellW / natW, cellH / natH);
+
+                    const renderW = natW * ratio;
+                    const renderH = natH * ratio;
+                    const totalCellW = layout.photoW * scaleFactor;
+                    const totalCellH = layout.photoH * scaleFactor;
+
+                    img.className = 'absolute object-contain select-none pointer-events-none';
+                    img.style.width = `${renderW}px`;
+                    img.style.height = `${renderH}px`;
+                    img.style.left = `${((totalCellW - renderW) / 2) + (imgData.offsetX || 0)}px`;
+                    img.style.top = `${((totalCellH - renderH) / 2) + (imgData.offsetY || 0)}px`;
+                }
+
+                imgWrapper.appendChild(img);
                 cell.appendChild(imgWrapper);
 
                 if (imgData.mode === 'real') {
@@ -1998,42 +1943,13 @@
             return null;
         }
 
-        async function getCropSourceImageDataUrl(imgData) {
-            if (imgData.mode === 'crop' && imgData.croppedSrc) {
-                return imgData.croppedSrc;
-            }
-            if (imgData.originalSrc) return imgData.originalSrc;
-            if (imgData.isVectorPdf && imgData.svgMarkup) {
-                const svgBlob = new Blob([imgData.svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
-                const url = URL.createObjectURL(svgBlob);
-                const svgImg = new Image();
-                svgImg.src = url;
-                await new Promise(r => { svgImg.onload = r; });
-                const scale = Math.min(4, 2400 / Math.max(imgData.naturalW || 600, imgData.naturalH || 600));
-                const c = document.createElement('canvas');
-                c.width = Math.max(1, Math.round((imgData.naturalW || 600) * scale));
-                c.height = Math.max(1, Math.round((imgData.naturalH || 600) * scale));
-                const ctx = c.getContext('2d');
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(0, 0, c.width, c.height);
-                ctx.drawImage(svgImg, 0, 0, c.width, c.height);
-                URL.revokeObjectURL(url);
-                const outUrl = c.toDataURL('image/png');
-                imgData.originalSrc = outUrl;
-                imgData.naturalW = c.width;
-                imgData.naturalH = c.height;
-                return outUrl;
-            }
-            return imgData.src || '';
-        }
-
         async function openCropModal(target) {
             editingTarget = target;
             const imgData = resolveTargetArtRecord(target);
             if (!imgData) return;
 
             cropPanZoom.reset();
-            const sourceUrl = await getCropSourceImageDataUrl(imgData);
+            const sourceUrl = imgData.originalSrc || imgData.src;
             cropSourceDataUrl = sourceUrl;
             cropModalImg.src = sourceUrl;
             cropModal.classList.remove('hidden');
@@ -2123,12 +2039,11 @@
         closeModalBtn.onclick = () => { isCropping = false; cropModal.classList.add('hidden'); };
         cancelCropBtn.onclick = () => { isCropping = false; cropModal.classList.add('hidden'); };
 
-        // Correção do recorte: usa as posições reais do retângulo da imagem e do cropBox dentro do wrapper
         confirmCropBtn.onclick = async () => {
             isCropping = false;
             const imgData = resolveTargetArtRecord(editingTarget);
             if (imgData) {
-                const srcUrl = cropSourceDataUrl || await getCropSourceImageDataUrl(imgData);
+                const srcUrl = cropSourceDataUrl || imgData.originalSrc || imgData.src;
                 const img = new Image();
                 img.src = srcUrl;
                 await new Promise(r => { img.onload = r; });
@@ -2195,37 +2110,24 @@
             ctx.fillStyle = bleedColor;
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-            const rotResult = imgData.isRotated
-                ? await getRotatedImage(imgData)
-                : { isSvg: false, src: (imgData.mode === 'crop' && imgData.croppedSrc) ? imgData.croppedSrc : imgData.src };
+            let sourceSrc = (imgData.mode === 'crop' && imgData.croppedSrc) ? imgData.croppedSrc : imgData.src;
+            if (imgData.isRotated) sourceSrc = await getRotatedImage(imgData);
 
-            let drawSource = null;
-            if (rotResult.isSvg) {
-                const svgBlob = new Blob([rotResult.svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
-                const blobUrl = URL.createObjectURL(svgBlob);
-                const sImg = new Image();
-                sImg.src = blobUrl;
-                await new Promise(r => { sImg.onload = r; });
-                URL.revokeObjectURL(blobUrl);
-                drawSource = sImg;
-            } else {
-                const rImg = new Image();
-                rImg.src = rotResult.src;
-                await new Promise(r => { rImg.onload = r; });
-                drawSource = rImg;
-            }
+            const img = new Image();
+            img.src = sourceSrc;
+            await new Promise(r => { img.onload = r; });
 
             if (imgData.mode === 'fit') {
                 const dw = canvas.width * scalePct;
                 const dh = canvas.height * scalePct;
                 const dx = (canvas.width - dw) / 2;
                 const dy = (canvas.height - dh) / 2;
-                ctx.drawImage(drawSource, dx, dy, dw, dh);
+                ctx.drawImage(img, dx, dy, dw, dh);
             } else {
                 const cellW = canvas.width * scalePct;
                 const cellH = canvas.height * scalePct;
-                const natW = imgData.naturalW || drawSource.naturalWidth || 1000;
-                const natH = imgData.naturalH || drawSource.naturalHeight || 1000;
+                const natW = imgData.naturalW || img.naturalWidth || 1000;
+                const natH = imgData.naturalH || img.naturalHeight || 1000;
                 const ratio = Math.min(cellW / natW, cellH / natH);
 
                 const renderW = natW * ratio;
@@ -2238,7 +2140,7 @@
                 const dx = ((cellW - renderW) / 2) + offsetXPt;
                 const dy = ((cellH - renderH) / 2) + offsetYPt;
 
-                ctx.drawImage(drawSource, dx, dy, renderW, renderH);
+                ctx.drawImage(img, dx, dy, renderW, renderH);
             }
 
             if (withCropMarks) {
@@ -2265,8 +2167,8 @@
 
         async function tryExportNativeVectorPdf(pagesList, layout, fileName) {
             if (!window.PDFLib) return false;
-            const allVectorPdf = pagesList.every(pageCells =>
-                pageCells.cells.every(c => !c || !c.imgData || (c.imgData.isVectorPdf && c.imgData.pdfBytes && c.imgData.mode !== 'crop'))
+            const allVectorPdf = pagesList.every(pageSpec =>
+                pageSpec.cells.every(c => !c || !c.imgData || (c.imgData.isVectorPdf && c.imgData.pdfBytes && c.imgData.mode !== 'crop'))
             );
             if (!allVectorPdf) return false;
 
