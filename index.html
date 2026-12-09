@@ -1880,7 +1880,6 @@
                 statsInfo.textContent = `Total Arquivos: ${loadedImages.length} | Páginas: ${totalPages} (${layout.perPage} por folha ${layout.paper.name})`;
             }
 
-            // No modo multiplicador padrão, exibe apenas 2 páginas: 1 com linha e 1 sem linha
             const totalViews = isMultiplicatorMode ? 2 : Math.ceil(loadedImages.length / layout.perPage);
 
             for (let viewIndex = 0; viewIndex < totalViews; viewIndex++) {
@@ -2110,38 +2109,44 @@
             ctx.fillStyle = bleedColor;
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-            let sourceSrc = (imgData.mode === 'crop' && imgData.croppedSrc) ? imgData.croppedSrc : imgData.src;
-            if (imgData.isRotated) sourceSrc = await getRotatedImage(imgData);
-
+            const baseSrc = (imgData.mode === 'crop' && imgData.croppedSrc) ? imgData.croppedSrc : imgData.src;
             const img = new Image();
-            img.src = sourceSrc;
+            img.src = baseSrc;
             await new Promise(r => { img.onload = r; });
 
+            const cellW = canvas.width * scalePct;
+            const cellH = canvas.height * scalePct;
+            const natW = imgData.naturalW || img.naturalWidth || 1000;
+            const natH = imgData.naturalH || img.naturalHeight || 1000;
+            const effNatW = imgData.isRotated ? natH : natW;
+            const effNatH = imgData.isRotated ? natW : natH;
+
+            let renderW, renderH;
             if (imgData.mode === 'fit') {
-                const dw = canvas.width * scalePct;
-                const dh = canvas.height * scalePct;
-                const dx = (canvas.width - dw) / 2;
-                const dy = (canvas.height - dh) / 2;
-                ctx.drawImage(img, dx, dy, dw, dh);
+                renderW = cellW;
+                renderH = cellH;
             } else {
-                const cellW = canvas.width * scalePct;
-                const cellH = canvas.height * scalePct;
-                const natW = imgData.naturalW || img.naturalWidth || 1000;
-                const natH = imgData.naturalH || img.naturalHeight || 1000;
-                const ratio = Math.min(cellW / natW, cellH / natH);
-
-                const renderW = natW * ratio;
-                const renderH = natH * ratio;
-                const previewBaseScale = getPreviewScaleFactor();
-                
-                const offsetXPt = ((imgData.offsetX || 0) / previewBaseScale) * (resMultiplier / layout.photoW);
-                const offsetYPt = ((imgData.offsetY || 0) / previewBaseScale) * (resMultiplier / layout.photoH);
-
-                const dx = ((cellW - renderW) / 2) + offsetXPt;
-                const dy = ((cellH - renderH) / 2) + offsetYPt;
-
-                ctx.drawImage(img, dx, dy, renderW, renderH);
+                const ratio = Math.min(cellW / effNatW, cellH / effNatH);
+                renderW = effNatW * ratio;
+                renderH = effNatH * ratio;
             }
+
+            const previewBaseScale = getPreviewScaleFactor();
+            const offsetXPt = ((imgData.offsetX || 0) / previewBaseScale) * (resMultiplier / layout.photoW);
+            const offsetYPt = ((imgData.offsetY || 0) / previewBaseScale) * (resMultiplier / layout.photoH);
+
+            const centerX = (canvas.width / 2) + offsetXPt;
+            const centerY = (canvas.height / 2) + offsetYPt;
+
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            if (imgData.isRotated) ctx.rotate(Math.PI / 2);
+            if (imgData.flipped) ctx.scale(-1, 1);
+
+            const drawW = imgData.isRotated ? renderH : renderW;
+            const drawH = imgData.isRotated ? renderW : renderH;
+            ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+            ctx.restore();
 
             if (withCropMarks) {
                 ctx.strokeStyle = '#9ca3af'; 
@@ -2180,6 +2185,7 @@
             const cellHpt = layout.photoH * mmToPt;
             const marginLeftPt = layout.marginLeft * mmToPt;
             const marginTopPt = layout.marginTop * mmToPt;
+            const previewBaseScale = getPreviewScaleFactor();
 
             const embeddedCache = new Map();
 
@@ -2197,6 +2203,7 @@
                     const cellCfg = pageSpec.cells[idx];
                     if (!cellCfg || !cellCfg.imgData) continue;
 
+                    const imgData = cellCfg.imgData;
                     const row = Math.floor(idx / layout.cols);
                     const col = idx % layout.cols;
                     const cellX = marginLeftPt + col * cellWpt;
@@ -2211,33 +2218,75 @@
                         color: hexToPdfRgb(cellCfg.bleedColor)
                     });
 
-                    const cacheKey = `${cellCfg.imgData.name}_${cellCfg.imgData.pdfPageIndex}`;
+                    const cacheKey = `${imgData.name}_${imgData.pdfPageIndex}`;
                     let embeddedPage = embeddedCache.get(cacheKey);
                     if (!embeddedPage) {
-                        const srcDoc = await PDFLib.PDFDocument.load(cellCfg.imgData.pdfBytes);
-                        const [copied] = await outPdf.copyPages(srcDoc, [cellCfg.imgData.pdfPageIndex]);
+                        const srcDoc = await PDFLib.PDFDocument.load(imgData.pdfBytes);
+                        const [copied] = await outPdf.copyPages(srcDoc, [imgData.pdfPageIndex]);
                         embeddedPage = await outPdf.embedPage(copied);
                         embeddedCache.set(cacheKey, embeddedPage);
                     }
 
                     const innerW = cellWpt * cellCfg.scalePct;
                     const innerH = cellHpt * cellCfg.scalePct;
-                    const innerX = cellX + (cellWpt - innerW) / 2;
-                    const innerY = cellYBottom + (cellHpt - innerH) / 2;
 
-                    const srcW = embeddedPage.width;
-                    const srcH = embeddedPage.height;
-                    const drawScale = Math.min(innerW / srcW, innerH / srcH);
+                    const rawW = embeddedPage.width;
+                    const rawH = embeddedPage.height;
+                    const rotated = Boolean(imgData.isRotated);
+                    const effW = rotated ? rawH : rawW;
+                    const effH = rotated ? rawW : rawH;
 
-                    const drawW = srcW * drawScale;
-                    const drawH = srcH * drawScale;
+                    let drawW, drawH;
+                    if (imgData.mode === 'fit') {
+                        drawW = innerW;
+                        drawH = innerH;
+                    } else {
+                        const fitScale = Math.min(innerW / effW, innerH / effH);
+                        drawW = effW * fitScale;
+                        drawH = effH * fitScale;
+                    }
 
-                    page.drawPage(embeddedPage, {
-                        x: innerX + (innerW - drawW) / 2,
-                        y: innerY + (innerH - drawH) / 2,
-                        width: drawW,
-                        height: drawH
-                    });
+                    const offsetXPt = ((imgData.offsetX || 0) / previewBaseScale) * mmToPt;
+                    const offsetYPt = ((imgData.offsetY || 0) / previewBaseScale) * mmToPt;
+
+                    const centerX = cellX + (cellWpt / 2) + offsetXPt;
+                    const centerY = cellYBottom + (cellHpt / 2) - offsetYPt;
+
+                    page.pushOperators(
+                        PDFLib.pushGraphicsState(),
+                        PDFLib.moveTo(cellX, cellYBottom),
+                        PDFLib.lineTo(cellX + cellWpt, cellYBottom),
+                        PDFLib.lineTo(cellX + cellWpt, cellYBottom + cellHpt),
+                        PDFLib.lineTo(cellX, cellYBottom + cellHpt),
+                        PDFLib.closePath(),
+                        PDFLib.clip(),
+                        PDFLib.endPath()
+                    );
+
+                    const flipX = Boolean(imgData.flipped);
+                    if (!rotated) {
+                        const xPos = flipX ? centerX + drawW / 2 : centerX - drawW / 2;
+                        const yPos = centerY - drawH / 2;
+                        page.drawPage(embeddedPage, {
+                            x: xPos,
+                            y: yPos,
+                            xScale: (flipX ? -1 : 1) * (drawW / rawW),
+                            yScale: drawH / rawH
+                        });
+                    } else {
+                        // Rotação 90° horária no sentido visual da prancheta
+                        const xPos = centerX + drawH / 2;
+                        const yPos = centerY - drawW / 2;
+                        page.drawPage(embeddedPage, {
+                            x: xPos,
+                            y: yPos,
+                            xScale: (flipX ? -1 : 1) * (drawH / rawW),
+                            yScale: drawW / rawH,
+                            rotate: PDFLib.degrees(90)
+                        });
+                    }
+
+                    page.pushOperators(PDFLib.popGraphicsState());
 
                     if (pageSpec.withCropMarks) {
                         const len = 8;
@@ -2370,7 +2419,6 @@
                     return;
                 }
 
-                // No modo multiplicador padrão: somente 2 páginas (1 com linha e 1 sem linha), sem duplicar páginas
                 const totalPasses = isMultiplicatorMode ? 2 : Math.ceil(loadedImages.length / layout.perPage);
                 const vectorPagesList = [];
                 for (let passIndex = 0; passIndex < totalPasses; passIndex++) {
