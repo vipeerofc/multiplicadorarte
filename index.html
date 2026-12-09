@@ -142,6 +142,31 @@
         .corner-bl { position: absolute; bottom: 0; left: 0; width: 12px; height: 12px; border-bottom: 1px solid #9ca3af; border-left: 1px solid #9ca3af; }
         .corner-br { position: absolute; bottom: 0; right: 0; width: 12px; height: 12px; border-bottom: 1px solid #9ca3af; border-right: 1px solid #9ca3af; }
 
+        /* Células do Mosaico */
+        .mosaic-cell {
+            position: absolute;
+            overflow: hidden;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .mosaic-cell:hover {
+            outline: 2px solid rgba(59, 130, 246, 0.75);
+            z-index: 5;
+        }
+        .mosaic-cell.selected {
+            outline: 3px solid #3b82f6;
+            z-index: 10;
+        }
+        .mosaic-cell img {
+            position: absolute;
+            transform-origin: center center;
+            pointer-events: none;
+            max-width: none;
+            max-height: none;
+        }
+
         /* Modos de qualidade visual da prancheta */
         .view-quality-pixel .sheet-preview img {
             image-rendering: auto;
@@ -186,177 +211,246 @@
         
         <!-- Painel de Controles Fixo (Sticky) -->
         <div class="theme-panel border p-5 rounded-xl shadow-xl space-y-5 lg:col-span-1 sticky top-6 max-h-[90vh] overflow-y-auto">
-            <h2 class="text-xs uppercase tracking-wider font-bold border-b theme-border pb-2 theme-text-muted">1. Configurações & Prancheta</h2>
-
-            <!-- FOTO OU PDF DA ARTE -->
-            <div class="space-y-2">
-                <div class="flex justify-between items-center">
-                    <label class="block text-xs font-medium theme-text-secondary">Fotos ou PDFs da Arte</label>
-                    <button id="clearAllFilesBtn" class="hidden text-xs text-red-500 hover:text-red-400 font-semibold transition">🗑️ Apagar Tudo</button>
-                </div>
-                <div id="dropZone" class="theme-dropzone border-2 border-dashed rounded-xl p-4 text-center cursor-pointer transition">
-                    <svg class="mx-auto h-8 w-8 theme-text-muted mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
-                    </svg>
-                    <p class="text-xs font-medium theme-text-main">Arraste múltiplos arquivos ou PDFs</p>
-                    <input type="file" id="imageInput" multiple accept="image/*,application/pdf" class="hidden">
-                </div>
+            <div class="flex items-center justify-between border-b theme-border pb-2">
+                <h2 id="sidebarTitle" class="text-xs uppercase tracking-wider font-bold theme-text-muted">1. Configurações & Prancheta</h2>
+                <button id="backFromMosaicBtn" type="button" class="hidden text-[11px] font-bold text-[#3b82f6] hover:underline cursor-pointer">← Voltar à Grade</button>
             </div>
 
-            <!-- Botão Ajustar Todos os Arquivos (Com Auto-Orientação) -->
-            <div>
-                <button id="adjustAllFilesBtn" class="w-full bg-[#3b82f6] hover:bg-[#2563eb] text-white font-semibold py-2.5 px-3 rounded-lg transition duration-150 text-xs flex items-center justify-center gap-2 shadow-sm">
+            <!-- Botão Ajustar Todos os Arquivos + Botão Pequeno Verde Criador de Mosaico -->
+            <div class="space-y-2">
+                <button id="adjustAllFilesBtn" type="button" class="w-full bg-[#3b82f6] hover:bg-[#2563eb] text-white font-semibold py-2.5 px-3 rounded-lg transition duration-150 text-xs flex items-center justify-center gap-2 shadow-sm cursor-pointer">
                     <span>🖼️</span> <span>Ajustar Todos (Auto Paisagem/Retrato)</span>
+                </button>
+                <button id="toggleMosaicModeBtn" type="button" class="w-full bg-[#10b981] hover:bg-[#059669] text-[#052e16] hover:text-white font-bold py-1.5 px-3 rounded-lg transition duration-150 text-[11px] flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
+                    <span>🧩</span> <span id="mosaicBtnLabel">Criador de Mosaico</span>
                 </button>
             </div>
 
-            <!-- Escolha do Papel -->
-            <div class="border-t theme-border pt-3">
-                <label class="block text-xs font-medium theme-text-secondary mb-1.5">Tamanho do Papel</label>
-                <select id="paperSize" class="theme-input w-full border rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-[#3b82f6] focus:outline-none">
-                    <option value="A4">A4 (210 x 297 mm)</option>
-                    <option value="A3">A3 (297 x 420 mm)</option>
-                    <option value="SuperA3">Super A3 (329 x 483 mm)</option>
-                </select>
-            </div>
-
-            <!-- Cor de Fundo da Folha & Conta-Gotas -->
-            <div>
-                <label class="block text-xs font-medium theme-text-secondary mb-1.5">Cor de Fundo da Folha</label>
-                <div class="flex items-center gap-2">
-                    <input type="color" id="sheetBgColor" value="#ffffff" class="theme-input w-12 h-9 border rounded-lg cursor-pointer p-0.5">
-                    <input type="text" id="sheetBgColorText" value="#ffffff" class="theme-input flex-grow border rounded-lg p-2 text-xs uppercase focus:outline-none focus:border-[#3b82f6]">
-                    <button id="eyeDropperBtn" title="Conta-gotas (Capturar cor)" class="theme-btn-secondary border px-3 py-2 rounded-lg text-xs flex items-center justify-center transition">
-                        Pipeta
-                    </button>
-                </div>
-            </div>
-
-            <!-- Tamanho da Foto Final -->
-            <div>
-                <label class="block text-xs font-medium theme-text-secondary mb-1.5">Tamanho da Foto Padrão</label>
-                <select id="photoSize" class="theme-input w-full border rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-[#3b82f6] focus:outline-none disabled:opacity-50">
-                    <option value="9x13">9 x 13 cm</option>
-                    <option value="10x14">10 x 14 cm</option>
-                    <option value="10x15" selected>10 x 15 cm</option>
-                    <option value="13x18">13 x 18 cm</option>
-                    <option value="15x21">15 x 21 cm</option>
-                    <option value="20x25">20 x 25 cm</option>
-                    <option value="20x30">20 x 30 cm</option>
-                    <option value="30x40">30 x 40 cm</option>
-                </select>
-            </div>
-
-            <!-- Botão de Tamanho Personalizado / Multiplicador + Frente/Verso -->
-            <div class="border-t theme-border pt-3">
-                <div class="flex gap-2">
-                    <button id="toggleCustomSizeBtn" class="theme-btn-secondary flex-1 border font-semibold py-2 px-2.5 rounded-lg transition duration-150 text-xs flex items-center justify-center gap-1.5 cursor-pointer">
-                        <span>📐</span> <span id="customBtnText">Multiplicador</span>
-                    </button>
-                    <button id="toggleFrontBackBtn" class="theme-btn-secondary border font-semibold py-2 px-2.5 rounded-lg transition duration-150 text-xs flex items-center justify-center gap-1.5 cursor-pointer" title="Ativar Frente/Verso no Multiplicador">
-                        <span>🔄</span> <span>Frente/Verso</span>
-                    </button>
+            <!-- CONTROLES DO MODO GRADE / IMPRENSA -->
+            <div id="gridControlsPanel" class="space-y-5">
+                <!-- FOTO OU PDF DA ARTE -->
+                <div class="space-y-2">
+                    <div class="flex justify-between items-center">
+                        <label class="block text-xs font-medium theme-text-secondary">Fotos ou PDFs da Arte</label>
+                        <button id="clearAllFilesBtn" class="hidden text-xs text-red-500 hover:text-red-400 font-semibold transition">🗑️ Apagar Tudo</button>
+                    </div>
+                    <div id="dropZone" class="theme-dropzone border-2 border-dashed rounded-xl p-4 text-center cursor-pointer transition">
+                        <svg class="mx-auto h-8 w-8 theme-text-muted mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                        </svg>
+                        <p class="text-xs font-medium theme-text-main">Arraste múltiplos arquivos ou PDFs</p>
+                        <input type="file" id="imageInput" multiple accept="image/*,application/pdf" class="hidden">
+                    </div>
                 </div>
 
-                <div id="customSizePanel" class="hidden mt-3 space-y-3 theme-subpanel p-3 rounded-xl border">
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label class="block text-xs font-medium theme-text-secondary mb-1">Largura (cm)</label>
-                            <input type="number" id="customWidth" step="0.1" placeholder="Ex: 5" class="theme-input w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-[#3b82f6] focus:outline-none">
+                <!-- Escolha do Papel -->
+                <div class="border-t theme-border pt-3">
+                    <label class="block text-xs font-medium theme-text-secondary mb-1.5">Tamanho do Papel</label>
+                    <select id="paperSize" class="theme-input w-full border rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-[#3b82f6] focus:outline-none">
+                        <option value="A4">A4 (210 x 297 mm)</option>
+                        <option value="A3">A3 (297 x 420 mm)</option>
+                        <option value="SuperA3">Super A3 (329 x 483 mm)</option>
+                    </select>
+                </div>
+
+                <!-- Cor de Fundo da Folha & Conta-Gotas -->
+                <div>
+                    <label class="block text-xs font-medium theme-text-secondary mb-1.5">Cor de Fundo da Folha</label>
+                    <div class="flex items-center gap-2">
+                        <input type="color" id="sheetBgColor" value="#ffffff" class="theme-input w-12 h-9 border rounded-lg cursor-pointer p-0.5">
+                        <input type="text" id="sheetBgColorText" value="#ffffff" class="theme-input flex-grow border rounded-lg p-2 text-xs uppercase focus:outline-none focus:border-[#3b82f6]">
+                        <button id="eyeDropperBtn" title="Conta-gotas (Capturar cor)" class="theme-btn-secondary border px-3 py-2 rounded-lg text-xs flex items-center justify-center transition">
+                            Pipeta
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tamanho da Foto Final -->
+                <div>
+                    <label class="block text-xs font-medium theme-text-secondary mb-1.5">Tamanho da Foto Padrão</label>
+                    <select id="photoSize" class="theme-input w-full border rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-[#3b82f6] focus:outline-none disabled:opacity-50">
+                        <option value="9x13">9 x 13 cm</option>
+                        <option value="10x14">10 x 14 cm</option>
+                        <option value="10x15" selected>10 x 15 cm</option>
+                        <option value="13x18">13 x 18 cm</option>
+                        <option value="15x21">15 x 21 cm</option>
+                        <option value="20x25">20 x 25 cm</option>
+                        <option value="20x30">20 x 30 cm</option>
+                        <option value="30x40">30 x 40 cm</option>
+                    </select>
+                </div>
+
+                <!-- Botão de Tamanho Personalizado / Multiplicador + Frente/Verso -->
+                <div class="border-t theme-border pt-3">
+                    <div class="flex gap-2">
+                        <button id="toggleCustomSizeBtn" class="theme-btn-secondary flex-1 border font-semibold py-2 px-2.5 rounded-lg transition duration-150 text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+                            <span>📐</span> <span id="customBtnText">Multiplicador</span>
+                        </button>
+                        <button id="toggleFrontBackBtn" class="theme-btn-secondary border font-semibold py-2 px-2.5 rounded-lg transition duration-150 text-xs flex items-center justify-center gap-1.5 cursor-pointer" title="Ativar Frente/Verso no Multiplicador">
+                            <span>🔄</span> <span>Frente/Verso</span>
+                        </button>
+                    </div>
+
+                    <div id="customSizePanel" class="hidden mt-3 space-y-3 theme-subpanel p-3 rounded-xl border">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs font-medium theme-text-secondary mb-1">Largura (cm)</label>
+                                <input type="number" id="customWidth" step="0.1" placeholder="Ex: 5" class="theme-input w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-[#3b82f6] focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium theme-text-secondary mb-1">Altura (cm)</label>
+                                <input type="number" id="customHeight" step="0.1" placeholder="Ex: 5" class="theme-input w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-[#3b82f6] focus:outline-none">
+                            </div>
                         </div>
                         <div>
-                            <label class="block text-xs font-medium theme-text-secondary mb-1">Altura (cm)</label>
-                            <input type="number" id="customHeight" step="0.1" placeholder="Ex: 5" class="theme-input w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-[#3b82f6] focus:outline-none">
+                            <label class="block text-xs font-medium theme-text-secondary mb-1">Qtd Total Necessária</label>
+                            <input type="number" id="customQty" min="1" placeholder="Ex: 100 cópias" class="theme-input w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-[#3b82f6] focus:outline-none">
+                        </div>
+
+                        <!-- Painel independente de Frente e Verso -->
+                        <div id="frontBackSlotsPanel" class="hidden space-y-2.5 pt-2 border-t theme-border">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-[#3b82f6]">Pranchetas Independentes</span>
+                                <span class="text-[10px] theme-text-muted">Sem afetar o outro lado</span>
+                            </div>
+
+                            <!-- Slot Frente -->
+                            <div class="theme-panel border rounded-lg p-2.5 space-y-2">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-bold theme-text-main">1. Frente</span>
+                                    <button id="selectFrontFileBtn" type="button" class="theme-btn-secondary border px-2 py-1 rounded text-[11px] font-semibold cursor-pointer">Escolher Arquivo</button>
+                                    <input type="file" id="frontFileInput" accept="image/*,application/pdf" class="hidden">
+                                </div>
+                                <div id="frontFileName" class="text-[11px] theme-text-muted truncate">Usando 1º arquivo carregado</div>
+                                <div class="grid grid-cols-2 gap-2 items-center pt-1">
+                                    <div>
+                                        <label class="block text-[10px] theme-text-muted mb-0.5">Proporção / Escala (%)</label>
+                                        <input type="number" id="frontScaleInput" min="10" max="150" value="100" class="theme-input w-full border rounded px-2 py-1 text-xs">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] theme-text-muted mb-0.5">Cor Sangria</label>
+                                        <div class="flex items-center gap-1.5">
+                                            <input type="color" id="frontBleedColor" value="#ffffff" class="theme-input w-8 h-7 border rounded cursor-pointer p-0.5">
+                                            <span id="frontBleedHex" class="text-[10px] uppercase theme-text-secondary">#FFFFFF</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Slot Verso -->
+                            <div class="theme-panel border rounded-lg p-2.5 space-y-2">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-bold theme-text-main">2. Verso</span>
+                                    <button id="selectBackFileBtn" type="button" class="theme-btn-secondary border px-2 py-1 rounded text-[11px] font-semibold cursor-pointer">Escolher Arquivo</button>
+                                    <input type="file" id="backFileInput" accept="image/*,application/pdf" class="hidden">
+                                </div>
+                                <div id="backFileName" class="text-[11px] theme-text-muted truncate">Nenhum arquivo no verso</div>
+                                <div class="grid grid-cols-2 gap-2 items-center pt-1">
+                                    <div>
+                                        <label class="block text-[10px] theme-text-muted mb-0.5">Proporção / Escala (%)</label>
+                                        <input type="number" id="backScaleInput" min="10" max="150" value="100" class="theme-input w-full border rounded px-2 py-1 text-xs">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] theme-text-muted mb-0.5">Cor Sangria</label>
+                                        <div class="flex items-center gap-1.5">
+                                            <input type="color" id="backBleedColor" value="#ffffff" class="theme-input w-8 h-7 border rounded cursor-pointer p-0.5">
+                                            <span id="backBleedHex" class="text-[10px] uppercase theme-text-secondary">#FFFFFF</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ferramentas Pro: Sangria / Escala Interna -->
+                <div class="border-t theme-border pt-3 space-y-3">
+                    <h3 class="text-xs uppercase tracking-wider font-bold theme-text-muted">2. Sangria & Escala Interna</h3>
+                    <div>
+                        <label class="block text-xs font-medium theme-text-secondary mb-1">Escala da Arte (%)</label>
+                        <div class="flex items-center gap-2">
+                            <input type="range" id="scaleRange" min="50" max="100" value="100" class="w-full accent-[#3b82f6] rounded-lg">
+                            <span id="scaleValue" class="text-xs font-bold text-[#3b82f6] w-10 text-right">100%</span>
                         </div>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium theme-text-secondary mb-1">Qtd Total Necessária</label>
-                        <input type="number" id="customQty" min="1" placeholder="Ex: 100 cópias" class="theme-input w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-[#3b82f6] focus:outline-none">
-                    </div>
-
-                    <!-- Painel independente de Frente e Verso -->
-                    <div id="frontBackSlotsPanel" class="hidden space-y-2.5 pt-2 border-t theme-border">
-                        <div class="flex items-center justify-between">
-                            <span class="text-[11px] font-bold uppercase tracking-wider text-[#3b82f6]">Pranchetas Independentes</span>
-                            <span class="text-[10px] theme-text-muted">Sem afetar o outro lado</span>
-                        </div>
-
-                        <!-- Slot Frente -->
-                        <div class="theme-panel border rounded-lg p-2.5 space-y-2">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-xs font-bold theme-text-main">1. Frente</span>
-                                <button id="selectFrontFileBtn" type="button" class="theme-btn-secondary border px-2 py-1 rounded text-[11px] font-semibold cursor-pointer">Escolher Arquivo</button>
-                                <input type="file" id="frontFileInput" accept="image/*,application/pdf" class="hidden">
-                            </div>
-                            <div id="frontFileName" class="text-[11px] theme-text-muted truncate">Usando 1º arquivo carregado</div>
-                            <div class="grid grid-cols-2 gap-2 items-center pt-1">
-                                <div>
-                                    <label class="block text-[10px] theme-text-muted mb-0.5">Proporção / Escala (%)</label>
-                                    <input type="number" id="frontScaleInput" min="10" max="150" value="100" class="theme-input w-full border rounded px-2 py-1 text-xs">
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] theme-text-muted mb-0.5">Cor Sangria</label>
-                                    <div class="flex items-center gap-1.5">
-                                        <input type="color" id="frontBleedColor" value="#ffffff" class="theme-input w-8 h-7 border rounded cursor-pointer p-0.5">
-                                        <span id="frontBleedHex" class="text-[10px] uppercase theme-text-secondary">#FFFFFF</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Slot Verso -->
-                        <div class="theme-panel border rounded-lg p-2.5 space-y-2">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-xs font-bold theme-text-main">2. Verso</span>
-                                <button id="selectBackFileBtn" type="button" class="theme-btn-secondary border px-2 py-1 rounded text-[11px] font-semibold cursor-pointer">Escolher Arquivo</button>
-                                <input type="file" id="backFileInput" accept="image/*,application/pdf" class="hidden">
-                            </div>
-                            <div id="backFileName" class="text-[11px] theme-text-muted truncate">Nenhum arquivo no verso</div>
-                            <div class="grid grid-cols-2 gap-2 items-center pt-1">
-                                <div>
-                                    <label class="block text-[10px] theme-text-muted mb-0.5">Proporção / Escala (%)</label>
-                                    <input type="number" id="backScaleInput" min="10" max="150" value="100" class="theme-input w-full border rounded px-2 py-1 text-xs">
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] theme-text-muted mb-0.5">Cor Sangria</label>
-                                    <div class="flex items-center gap-1.5">
-                                        <input type="color" id="backBleedColor" value="#ffffff" class="theme-input w-8 h-7 border rounded cursor-pointer p-0.5">
-                                        <span id="backBleedHex" class="text-[10px] uppercase theme-text-secondary">#FFFFFF</span>
-                                    </div>
-                                </div>
-                            </div>
+                        <label class="block text-xs font-medium theme-text-secondary mb-1">Cor de Fundo da Sangria</label>
+                        <div class="flex items-center gap-2">
+                            <input type="color" id="bleedBgColor" value="#ffffff" class="theme-input w-10 h-8 border rounded cursor-pointer p-0.5">
+                            <input type="text" id="bleedBgColorText" value="#FFFFFF" class="theme-input flex-grow border rounded p-1.5 text-xs uppercase focus:outline-none focus:border-[#3b82f6]">
                         </div>
                     </div>
+                </div>
+
+                <!-- Botões de Gerar PDF -->
+                <div class="space-y-2 pt-3 border-t theme-border">
+                    <button id="generatePdfBtn" class="w-full bg-[#3b82f6] text-white font-semibold py-2.5 px-4 rounded-lg hover:bg-[#2563eb] transition duration-150 disabled:opacity-40 disabled:cursor-not-allowed text-xs shadow-sm" disabled>
+                        💾 Gerar PDF (Alta Resolução Máxima)
+                    </button>
+                    <button id="generateOptimizedPdfBtn" class="w-full bg-[#10b981] text-[#052e16] font-bold py-2.5 px-4 rounded-lg hover:bg-[#059669] hover:text-white transition duration-150 disabled:opacity-40 disabled:cursor-not-allowed text-xs flex items-center justify-center gap-1.5 shadow-sm" disabled>
+                        <span>⚡</span> <span>Baixar Reduzido (300 DPI Leve)</span>
+                    </button>
                 </div>
             </div>
 
-            <!-- Ferramentas Pro: Sangria / Escala Interna -->
-            <div class="border-t theme-border pt-3 space-y-3">
-                <h3 class="text-xs uppercase tracking-wider font-bold theme-text-muted">2. Sangria & Escala Interna</h3>
-                <div>
-                    <label class="block text-xs font-medium theme-text-secondary mb-1">Escala da Arte (%)</label>
-                    <div class="flex items-center gap-2">
-                        <input type="range" id="scaleRange" min="50" max="100" value="100" class="w-full accent-[#3b82f6] rounded-lg">
-                        <span id="scaleValue" class="text-xs font-bold text-[#3b82f6] w-10 text-right">100%</span>
+            <!-- CONTROLES DO MODO CRIADOR DE MOSAICO -->
+            <div id="mosaicControlsPanel" class="hidden space-y-4">
+                <div class="border-t theme-border pt-3 space-y-3">
+                    <h3 class="text-xs uppercase tracking-wider font-bold theme-text-muted">Medidas & Quantidade</h3>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-medium theme-text-secondary mb-1">Largura (cm)</label>
+                            <input type="number" id="mosaicWidthCm" value="25" min="5" max="300" step="0.5" class="theme-input w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-[#3b82f6] focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium theme-text-secondary mb-1">Altura (cm)</label>
+                            <input type="number" id="mosaicHeightCm" value="18" min="5" max="300" step="0.5" class="theme-input w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-[#3b82f6] focus:outline-none">
+                        </div>
                     </div>
-                </div>
-                <div>
-                    <label class="block text-xs font-medium theme-text-secondary mb-1">Cor de Fundo da Sangria</label>
-                    <div class="flex items-center gap-2">
-                        <input type="color" id="bleedBgColor" value="#ffffff" class="theme-input w-10 h-8 border rounded cursor-pointer p-0.5">
-                        <input type="text" id="bleedBgColorText" value="#FFFFFF" class="theme-input flex-grow border rounded p-1.5 text-xs uppercase focus:outline-none focus:border-[#3b82f6]">
+                    <div>
+                        <label class="block text-xs font-medium theme-text-secondary mb-1">Quantidade de Espaços (Fotos)</label>
+                        <input type="number" id="mosaicPhotoCount" value="17" min="2" max="60" class="theme-input w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-[#3b82f6] focus:outline-none">
                     </div>
+                    <button id="mosaicRandomLayoutBtn" type="button" class="w-full bg-[#3b82f6] hover:bg-[#2563eb] text-white font-semibold py-2 px-3 rounded-lg transition text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+                        <span>🎲</span> <span>Gerar Novo Layout Aleatório</span>
+                    </button>
                 </div>
-            </div>
 
-            <!-- Botões de Gerar PDF -->
-            <div class="space-y-2 pt-3 border-t theme-border">
-                <button id="generatePdfBtn" class="w-full bg-[#3b82f6] text-white font-semibold py-2.5 px-4 rounded-lg hover:bg-[#2563eb] transition duration-150 disabled:opacity-40 disabled:cursor-not-allowed text-xs shadow-sm" disabled>
-                    💾 Gerar PDF (Alta Resolução Máxima)
-                </button>
-                <button id="generateOptimizedPdfBtn" class="w-full bg-[#10b981] text-[#052e16] font-bold py-2.5 px-4 rounded-lg hover:bg-[#059669] hover:text-white transition duration-150 disabled:opacity-40 disabled:cursor-not-allowed text-xs flex items-center justify-center gap-1.5 shadow-sm" disabled>
-                    <span>⚡</span> <span>Baixar Reduzido (300 DPI Leve)</span>
-                </button>
+                <div class="border-t theme-border pt-3 space-y-3">
+                    <h3 class="text-xs uppercase tracking-wider font-bold theme-text-muted">Estilo & Bordas</h3>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-medium theme-text-secondary mb-1">Cor da Borda</label>
+                            <input type="color" id="mosaicBorderColor" value="#000000" class="theme-input w-full h-9 border rounded-lg cursor-pointer p-0.5">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium theme-text-secondary mb-1">Fundo (Vazios)</label>
+                            <input type="color" id="mosaicBgColor" value="#ffffff" class="theme-input w-full h-9 border rounded-lg cursor-pointer p-0.5">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium theme-text-secondary mb-1">Espessura da Borda: <span id="mosaicBorderVal" class="font-bold text-[#3b82f6]">3</span>px</label>
+                        <input type="range" id="mosaicBorderWidth" min="0" max="20" value="3" class="w-full accent-[#3b82f6] rounded-lg">
+                    </div>
+                </div>
+
+                <div class="border-t theme-border pt-3 space-y-2">
+                    <h3 class="text-xs uppercase tracking-wider font-bold theme-text-muted">Fotos</h3>
+                    <button id="mosaicBulkUploadBtn" type="button" class="theme-btn-secondary w-full border font-semibold py-2 px-3 rounded-lg transition text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+                        <span>📁</span> <span>Anexar Várias Fotos de Uma Vez</span>
+                    </button>
+                    <input type="file" id="mosaicBulkUpload" multiple accept="image/*" class="hidden">
+
+                    <button id="mosaicClearPhotosBtn" type="button" class="theme-btn-secondary w-full border font-semibold py-1.5 px-3 rounded-lg transition text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+                        <span>Limpar Todas as Fotos</span>
+                    </button>
+                </div>
+
+                <div class="pt-2 border-t theme-border">
+                    <button id="mosaicExportBtn" type="button" class="w-full bg-[#10b981] hover:bg-[#059669] text-[#052e16] hover:text-white font-bold py-2.5 px-4 rounded-lg transition text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
+                        <span>💾</span> <span>Baixar Imagem Pronta (300 DPI)</span>
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -366,7 +460,7 @@
                 <div class="flex flex-wrap items-center gap-2">
                     <h2 class="text-xs uppercase tracking-wider font-bold theme-text-muted mr-1">3. Prancheta de Trabalho</h2>
                     <!-- 3 Modos de Visualização -->
-                    <div class="theme-subpanel border p-0.5 rounded-lg flex items-center gap-1 text-[11px]">
+                    <div id="qualityToggleGroup" class="theme-subpanel border p-0.5 rounded-lg flex items-center gap-1 text-[11px]">
                         <button id="qualityPixelBtn" type="button" class="px-2.5 py-1 rounded-md font-semibold transition cursor-pointer" title="Visualização rápida e leve para grades grandes">Pixel</button>
                         <button id="qualityEnhancedBtn" type="button" class="px-2.5 py-1 rounded-md font-semibold transition cursor-pointer" title="Qualidade intermediária equilibrada">Aprimorada</button>
                         <button id="qualityRealBtn" type="button" class="px-2.5 py-1 rounded-md font-semibold transition cursor-pointer bg-[#3b82f6] text-white" title="Qualidade máxima sem perda ao dar zoom">Real</button>
@@ -396,6 +490,22 @@
                         </svg>
                         <p class="text-sm">Envie as artes no topo do painel esquerdo para visualizar as páginas.</p>
                     </div>
+                </div>
+
+                <!-- Barra Flutuante de Edição da Célula Selecionada (Modo Mosaico) -->
+                <div id="mosaicFloatingEditor" class="hidden theme-panel border rounded-xl px-4 py-2.5 shadow-2xl items-center gap-3 z-40 fixed bottom-6 left-1/2 -translate-x-1/2 flex-wrap">
+                    <span class="text-xs font-bold theme-text-main">Quadro Selecionado:</span>
+                    <div class="flex items-center gap-1.5">
+                        <label class="text-[11px] theme-text-muted">Zoom:</label>
+                        <input type="range" id="mosaicZoomSlider" min="1" max="3" step="0.05" value="1" class="w-24 accent-[#3b82f6] cursor-pointer">
+                    </div>
+                    <button id="mosaicSingleUploadBtn" type="button" class="theme-btn-secondary border px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer">
+                        🔄 Trocar / Inserir Foto
+                    </button>
+                    <input type="file" id="mosaicSingleUpload" accept="image/*" class="hidden">
+                    <button id="mosaicDeletePhotoBtn" type="button" class="bg-[#ef4444] hover:bg-[#dc2626] text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer">
+                        🗑️ Remover Foto
+                    </button>
                 </div>
             </div>
         </div>
@@ -463,6 +573,7 @@
         themeToggleBtn.addEventListener('click', () => {
             const isCurrentlyLight = document.body.classList.contains('light-theme');
             applyTheme(!isCurrentlyLight);
+            if (isMosaicMode) updateMosaicStyles();
         });
 
         const papers = {
@@ -485,15 +596,31 @@
         let loadedImages = []; 
         let isCustomSizeActive = false;
         let isFrontBackActive = false;
+        let isMosaicMode = false;
         let frontItem = null;
         let backItem = null;
         let viewQuality = 'real'; // 'pixel' | 'enhanced' | 'real'
         let editingTarget = null; // { type: 'list' | 'front' | 'back', index?: number }
 
+        // Estado do Criador de Mosaico
+        let mosaicCellsData = [];
+        let mosaicSelectedIndex = null;
+        let mosaicDraggingCell = false;
+        let mosaicDragStart = { x: 0, y: 0 };
+
         const imageInput = document.getElementById('imageInput');
         const dropZone = document.getElementById('dropZone');
         const clearAllFilesBtn = document.getElementById('clearAllFilesBtn');
         const adjustAllFilesBtn = document.getElementById('adjustAllFilesBtn');
+        const toggleMosaicModeBtn = document.getElementById('toggleMosaicModeBtn');
+        const mosaicBtnLabel = document.getElementById('mosaicBtnLabel');
+        const backFromMosaicBtn = document.getElementById('backFromMosaicBtn');
+        const sidebarTitle = document.getElementById('sidebarTitle');
+        const gridControlsPanel = document.getElementById('gridControlsPanel');
+        const mosaicControlsPanel = document.getElementById('mosaicControlsPanel');
+        const qualityToggleGroup = document.getElementById('qualityToggleGroup');
+        const cursorTip = document.getElementById('cursorTip');
+
         const paperSizeSelect = document.getElementById('paperSize');
         const photoSizeSelect = document.getElementById('photoSize');
         const previewViewport = document.getElementById('previewViewport');
@@ -537,6 +664,25 @@
         const backBleedColor = document.getElementById('backBleedColor');
         const backBleedHex = document.getElementById('backBleedHex');
 
+        // Controles Mosaico
+        const mosaicWidthCm = document.getElementById('mosaicWidthCm');
+        const mosaicHeightCm = document.getElementById('mosaicHeightCm');
+        const mosaicPhotoCount = document.getElementById('mosaicPhotoCount');
+        const mosaicRandomLayoutBtn = document.getElementById('mosaicRandomLayoutBtn');
+        const mosaicBorderColor = document.getElementById('mosaicBorderColor');
+        const mosaicBgColor = document.getElementById('mosaicBgColor');
+        const mosaicBorderWidth = document.getElementById('mosaicBorderWidth');
+        const mosaicBorderVal = document.getElementById('mosaicBorderVal');
+        const mosaicBulkUploadBtn = document.getElementById('mosaicBulkUploadBtn');
+        const mosaicBulkUpload = document.getElementById('mosaicBulkUpload');
+        const mosaicClearPhotosBtn = document.getElementById('mosaicClearPhotosBtn');
+        const mosaicExportBtn = document.getElementById('mosaicExportBtn');
+        const mosaicFloatingEditor = document.getElementById('mosaicFloatingEditor');
+        const mosaicZoomSlider = document.getElementById('mosaicZoomSlider');
+        const mosaicSingleUploadBtn = document.getElementById('mosaicSingleUploadBtn');
+        const mosaicSingleUpload = document.getElementById('mosaicSingleUpload');
+        const mosaicDeletePhotoBtn = document.getElementById('mosaicDeletePhotoBtn');
+
         // Modal Tesoura
         const cropModal = document.getElementById('cropModal');
         const closeModalBtn = document.getElementById('closeModalBtn');
@@ -551,6 +697,40 @@
         let isCropping = false;
         let activeHandle = null;
         let startMouseX, startMouseY, startBoxX, startBoxY, startBoxW, startBoxH;
+
+        // Alternância para Criador de Mosaico
+        function setMosaicMode(enabled) {
+            isMosaicMode = enabled;
+            if (enabled) {
+                gridControlsPanel.classList.add('hidden');
+                mosaicControlsPanel.classList.remove('hidden');
+                backFromMosaicBtn.classList.remove('hidden');
+                qualityToggleGroup.classList.add('hidden');
+                sidebarTitle.textContent = '1. Criador de Mosaico';
+                mosaicBtnLabel.textContent = 'Mosaico Ativo';
+                cursorTip.innerHTML = '💡 <strong class="text-[#10b981]">Mosaico:</strong> Clique em um quadro para dar zoom ou arrastar a foto dentro dele • <strong>Scroll</strong> dá zoom na prancheta e <strong>Shift + Arraste</strong> move a folha!';
+                if (mosaicCellsData.length === 0) {
+                    generateMosaicLayout(true);
+                } else {
+                    renderMosaicWorkspace();
+                }
+            } else {
+                gridControlsPanel.classList.remove('hidden');
+                mosaicControlsPanel.classList.add('hidden');
+                backFromMosaicBtn.classList.add('hidden');
+                qualityToggleGroup.classList.remove('hidden');
+                mosaicFloatingEditor.classList.add('hidden');
+                mosaicFloatingEditor.classList.remove('flex');
+                mosaicSelectedIndex = null;
+                sidebarTitle.textContent = '1. Configurações & Prancheta';
+                mosaicBtnLabel.textContent = 'Criador de Mosaico';
+                cursorTip.innerHTML = '💡 <strong class="text-[#3b82f6]">Dica:</strong> Use a <strong>rodinha do mouse</strong> para dar zoom onde o cursor aponta e segure <strong>Shift + Clique e Arraste</strong> para mover a prancheta livremente!';
+                updatePreview();
+            }
+        }
+
+        toggleMosaicModeBtn.addEventListener('click', () => setMosaicMode(!isMosaicMode));
+        backFromMosaicBtn.addEventListener('click', () => setMosaicMode(false));
 
         // Controle dos 3 botões de qualidade da prancheta
         function setViewQuality(mode) {
@@ -570,7 +750,7 @@
                 qualityRealBtn.classList.add('bg-[#3b82f6]', 'text-white');
                 previewViewport.classList.add('view-quality-real');
             }
-            updatePreview();
+            if (!isMosaicMode) updatePreview();
         }
 
         qualityPixelBtn.addEventListener('click', () => setViewQuality('pixel'));
@@ -791,6 +971,19 @@
 
         // LÓGICA INTELIGENTE: Ajustar Todos com Auto-Orientação Paisagem / Retrato
         adjustAllFilesBtn.onclick = () => {
+            if (isMosaicMode) {
+                mosaicCellsData.forEach(cell => {
+                    cell.scale = 1;
+                    cell.offsetX = 0;
+                    cell.offsetY = 0;
+                });
+                if (mosaicSelectedIndex !== null && mosaicCellsData[mosaicSelectedIndex]) {
+                    mosaicZoomSlider.value = 1;
+                }
+                renderMosaicCells();
+                return;
+            }
+
             const pSize = getBasePhotoSize();
             const targetIsLandscape = pSize.width > pSize.height;
 
@@ -873,6 +1066,390 @@
             syncPdfButtonsState();
         };
 
+        // ==========================================
+        // LÓGICA DO CRIADOR DE MOSAICO (BSP + 300 DPI)
+        // ==========================================
+        function generateMosaicLayout(seedFromLoaded = false) {
+            const targetCount = Math.max(2, Math.min(60, parseInt(mosaicPhotoCount.value) || 17));
+            const wCm = parseFloat(mosaicWidthCm.value) || 25;
+            const hCm = parseFloat(mosaicHeightCm.value) || 18;
+
+            const existingImages = mosaicCellsData.map(c => c.imgObj).filter(Boolean);
+            if (seedFromLoaded && existingImages.length === 0 && loadedImages.length > 0) {
+                loadedImages.forEach(item => {
+                    const img = new Image();
+                    img.src = item.src;
+                    existingImages.push(img);
+                });
+            }
+
+            let rects = [{ x: 0, y: 0, w: 100, h: 100 }];
+
+            while (rects.length < targetCount) {
+                const totalArea = rects.reduce((sum, r) => sum + (r.w * r.h), 0);
+                let rand = Math.random() * totalArea;
+                let chosenIdx = 0;
+                for (let i = 0; i < rects.length; i++) {
+                    rand -= (rects[i].w * rects[i].h);
+                    if (rand <= 0) {
+                        chosenIdx = i;
+                        break;
+                    }
+                }
+
+                const r = rects[chosenIdx];
+                const realW = (r.w / 100) * wCm;
+                const realH = (r.h / 100) * hCm;
+
+                let splitVertical = realW > realH;
+                if (Math.abs(realW - realH) < 2) {
+                    splitVertical = Math.random() > 0.5;
+                }
+
+                const splitRatio = 0.32 + (Math.random() * 0.36);
+                rects.splice(chosenIdx, 1);
+
+                if (splitVertical) {
+                    const w1 = r.w * splitRatio;
+                    const w2 = r.w - w1;
+                    rects.push({ x: r.x, y: r.y, w: w1, h: r.h });
+                    rects.push({ x: r.x + w1, y: r.y, w: w2, h: r.h });
+                } else {
+                    const h1 = r.h * splitRatio;
+                    const h2 = r.h - h1;
+                    rects.push({ x: r.x, y: r.y, w: r.w, h: h1 });
+                    rects.push({ x: r.x, y: r.y + h1, w: r.w, h: h2 });
+                }
+            }
+
+            rects.sort(() => Math.random() - 0.5);
+
+            mosaicCellsData = rects.map((r, idx) => ({
+                ...r,
+                imgObj: existingImages[idx] || null,
+                scale: 1,
+                offsetX: 0,
+                offsetY: 0
+            }));
+
+            mosaicSelectedIndex = null;
+            mosaicFloatingEditor.classList.add('hidden');
+            mosaicFloatingEditor.classList.remove('flex');
+            renderMosaicWorkspace();
+        }
+
+        function renderMosaicWorkspace() {
+            if (!isMosaicMode) return;
+            const wCm = parseFloat(mosaicWidthCm.value) || 25;
+            const hCm = parseFloat(mosaicHeightCm.value) || 18;
+            statsInfo.textContent = `Mosaico: ${wCm} x ${hCm} cm | Espaços: ${mosaicCellsData.length}`;
+
+            previewContainer.innerHTML = '';
+
+            const sheet = document.createElement('div');
+            sheet.id = 'mosaicSheetContainer';
+            sheet.className = 'sheet-preview relative overflow-hidden shrink-0';
+
+            const maxW = Math.max(260, previewViewport.clientWidth - 96);
+            const maxH = Math.max(260, previewViewport.clientHeight - 130);
+            const ratio = wCm / hCm;
+
+            let displayW = maxW;
+            let displayH = displayW / ratio;
+            if (displayH > maxH) {
+                displayH = maxH;
+                displayW = displayH * ratio;
+            }
+
+            sheet.style.width = `${displayW}px`;
+            sheet.style.height = `${displayH}px`;
+            sheet.addEventListener('click', (e) => {
+                if (e.target === sheet) {
+                    mosaicSelectedIndex = null;
+                    mosaicFloatingEditor.classList.add('hidden');
+                    mosaicFloatingEditor.classList.remove('flex');
+                    renderMosaicCells();
+                }
+            });
+
+            previewContainer.appendChild(sheet);
+            renderMosaicCells();
+        }
+
+        function renderMosaicCells() {
+            const sheet = document.getElementById('mosaicSheetContainer');
+            if (!sheet) return;
+            sheet.innerHTML = '';
+
+            mosaicCellsData.forEach((cell, idx) => {
+                const div = document.createElement('div');
+                div.className = 'mosaic-cell' + (mosaicSelectedIndex === idx ? ' selected' : '');
+                div.style.left = `${cell.x}%`;
+                div.style.top = `${cell.y}%`;
+                div.style.width = `${cell.w}%`;
+                div.style.height = `${cell.h}%`;
+
+                if (cell.imgObj) {
+                    const img = document.createElement('img');
+                    img.src = cell.imgObj.src;
+                    div.appendChild(img);
+                    requestAnimationFrame(() => applyMosaicCellFit(div, img, cell));
+                } else {
+                    const span = document.createElement('span');
+                    span.className = 'text-xs font-semibold opacity-60 pointer-events-none select-none';
+                    span.textContent = `#${idx + 1}`;
+                    div.appendChild(span);
+                }
+
+                div.addEventListener('mousedown', (e) => {
+                    if (e.shiftKey) return;
+                    e.stopPropagation();
+                    selectMosaicCell(idx);
+                    if (cell.imgObj) {
+                        const zoomScale = previewPanZoom.state.scale || 1;
+                        mosaicDraggingCell = true;
+                        mosaicDragStart = {
+                            x: e.clientX - (cell.offsetX * zoomScale),
+                            y: e.clientY - (cell.offsetY * zoomScale)
+                        };
+                    }
+                });
+
+                sheet.appendChild(div);
+            });
+
+            updateMosaicStyles();
+        }
+
+        function applyMosaicCellFit(cellDiv, imgEl, cellData) {
+            const cw = cellDiv.clientWidth;
+            const ch = cellDiv.clientHeight;
+            const iw = cellData.imgObj.naturalWidth || 1000;
+            const ih = cellData.imgObj.naturalHeight || 1000;
+
+            const cellRatio = cw / ch;
+            const imgRatio = iw / ih;
+
+            let baseW, baseH;
+            if (imgRatio > cellRatio) {
+                baseH = ch;
+                baseW = ch * imgRatio;
+            } else {
+                baseW = cw;
+                baseH = cw / imgRatio;
+            }
+
+            imgEl.style.width = `${baseW}px`;
+            imgEl.style.height = `${baseH}px`;
+            imgEl.style.transform = `translate(${cellData.offsetX}px, ${cellData.offsetY}px) scale(${cellData.scale})`;
+        }
+
+        window.addEventListener('mousemove', (e) => {
+            if (!mosaicDraggingCell || mosaicSelectedIndex === null) return;
+            const cell = mosaicCellsData[mosaicSelectedIndex];
+            if (!cell || !cell.imgObj) return;
+
+            const zoomScale = previewPanZoom.state.scale || 1;
+            cell.offsetX = (e.clientX - mosaicDragStart.x) / zoomScale;
+            cell.offsetY = (e.clientY - mosaicDragStart.y) / zoomScale;
+
+            const sheet = document.getElementById('mosaicSheetContainer');
+            const currentDiv = sheet ? sheet.querySelectorAll('.mosaic-cell')[mosaicSelectedIndex] : null;
+            const imgEl = currentDiv ? currentDiv.querySelector('img') : null;
+            if (imgEl) {
+                imgEl.style.transform = `translate(${cell.offsetX}px, ${cell.offsetY}px) scale(${cell.scale})`;
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            mosaicDraggingCell = false;
+        });
+
+        function updateMosaicStyles() {
+            const borderColor = mosaicBorderColor.value;
+            const bgColor = mosaicBgColor.value;
+            const borderWidth = parseFloat(mosaicBorderWidth.value) || 0;
+            mosaicBorderVal.textContent = borderWidth;
+
+            const sheet = document.getElementById('mosaicSheetContainer');
+            if (!sheet) return;
+            sheet.style.backgroundColor = bgColor;
+            sheet.style.border = `${borderWidth}px solid ${borderColor}`;
+
+            const halfBorder = borderWidth / 2;
+            sheet.querySelectorAll('.mosaic-cell').forEach(c => {
+                c.style.border = `${halfBorder}px solid ${borderColor}`;
+                c.style.backgroundColor = bgColor;
+            });
+        }
+
+        function selectMosaicCell(idx) {
+            mosaicSelectedIndex = idx;
+            const sheet = document.getElementById('mosaicSheetContainer');
+            if (sheet) {
+                sheet.querySelectorAll('.mosaic-cell').forEach((el, i) => {
+                    el.classList.toggle('selected', i === idx);
+                });
+            }
+            mosaicFloatingEditor.classList.remove('hidden');
+            mosaicFloatingEditor.classList.add('flex');
+            mosaicZoomSlider.value = mosaicCellsData[idx].scale;
+        }
+
+        mosaicZoomSlider.addEventListener('input', () => {
+            if (mosaicSelectedIndex === null) return;
+            mosaicCellsData[mosaicSelectedIndex].scale = parseFloat(mosaicZoomSlider.value);
+            renderMosaicCells();
+        });
+
+        mosaicRandomLayoutBtn.addEventListener('click', () => generateMosaicLayout(false));
+        [mosaicWidthCm, mosaicHeightCm, mosaicPhotoCount].forEach(el => {
+            el.addEventListener('input', () => generateMosaicLayout(false));
+        });
+        [mosaicBorderColor, mosaicBgColor, mosaicBorderWidth].forEach(el => {
+            el.addEventListener('input', updateMosaicStyles);
+        });
+
+        mosaicBulkUploadBtn.addEventListener('click', () => mosaicBulkUpload.click());
+        mosaicBulkUpload.addEventListener('change', (e) => {
+            const files = Array.from(e.target.files);
+            if (!files.length) return;
+            let fileIdx = 0;
+            mosaicCellsData.forEach(cell => {
+                if (!cell.imgObj && fileIdx < files.length) {
+                    loadMosaicFileToCell(files[fileIdx++], cell);
+                }
+            });
+            let overwriteIdx = 0;
+            while (fileIdx < files.length && overwriteIdx < mosaicCellsData.length) {
+                loadMosaicFileToCell(files[fileIdx++], mosaicCellsData[overwriteIdx++]);
+            }
+            e.target.value = '';
+        });
+
+        mosaicSingleUploadBtn.addEventListener('click', () => mosaicSingleUpload.click());
+        mosaicSingleUpload.addEventListener('change', (e) => {
+            if (mosaicSelectedIndex === null || !e.target.files[0]) return;
+            loadMosaicFileToCell(e.target.files[0], mosaicCellsData[mosaicSelectedIndex]);
+            e.target.value = '';
+        });
+
+        function loadMosaicFileToCell(file, cellObj) {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    cellObj.imgObj = img;
+                    cellObj.scale = 1;
+                    cellObj.offsetX = 0;
+                    cellObj.offsetY = 0;
+                    renderMosaicCells();
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        mosaicDeletePhotoBtn.addEventListener('click', () => {
+            if (mosaicSelectedIndex === null) return;
+            mosaicCellsData[mosaicSelectedIndex].imgObj = null;
+            mosaicCellsData[mosaicSelectedIndex].scale = 1;
+            mosaicCellsData[mosaicSelectedIndex].offsetX = 0;
+            mosaicCellsData[mosaicSelectedIndex].offsetY = 0;
+            renderMosaicCells();
+        });
+
+        mosaicClearPhotosBtn.addEventListener('click', () => {
+            mosaicCellsData.forEach(c => {
+                c.imgObj = null;
+                c.scale = 1;
+                c.offsetX = 0;
+                c.offsetY = 0;
+            });
+            renderMosaicCells();
+        });
+
+        mosaicExportBtn.addEventListener('click', () => {
+            const wCm = parseFloat(mosaicWidthCm.value) || 25;
+            const hCm = parseFloat(mosaicHeightCm.value) || 18;
+            const borderColor = mosaicBorderColor.value;
+            const bgColor = mosaicBgColor.value;
+            const borderWidthVisual = parseFloat(mosaicBorderWidth.value) || 0;
+
+            const DPI = 300;
+            const canvasW = Math.round((wCm / 2.54) * DPI);
+            const canvasH = Math.round((hCm / 2.54) * DPI);
+
+            const sheet = document.getElementById('mosaicSheetContainer');
+            const scaleFactor = sheet && sheet.clientWidth > 0 ? canvasW / sheet.clientWidth : 1;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = canvasW;
+            canvas.height = canvasH;
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+
+            ctx.fillStyle = bgColor;
+            ctx.fillRect(0, 0, canvasW, canvasH);
+
+            mosaicCellsData.forEach((cell) => {
+                const cx = (cell.x / 100) * canvasW;
+                const cy = (cell.y / 100) * canvasH;
+                const cw = (cell.w / 100) * canvasW;
+                const ch = (cell.h / 100) * canvasH;
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(cx, cy, cw, ch);
+                ctx.clip();
+
+                if (cell.imgObj) {
+                    const iw = cell.imgObj.naturalWidth || 1000;
+                    const ih = cell.imgObj.naturalHeight || 1000;
+                    const cellRatio = cw / ch;
+                    const imgRatio = iw / ih;
+
+                    let drawW, drawH;
+                    if (imgRatio > cellRatio) {
+                        drawH = ch;
+                        drawW = ch * imgRatio;
+                    } else {
+                        drawW = cw;
+                        drawH = cw / imgRatio;
+                    }
+
+                    drawW *= cell.scale;
+                    drawH *= cell.scale;
+
+                    const centerX = cx + cw / 2 + (cell.offsetX * scaleFactor);
+                    const centerY = cy + ch / 2 + (cell.offsetY * scaleFactor);
+
+                    ctx.drawImage(cell.imgObj, centerX - drawW / 2, centerY - drawH / 2, drawW, drawH);
+                }
+
+                ctx.restore();
+
+                if (borderWidthVisual > 0) {
+                    ctx.strokeStyle = borderColor;
+                    ctx.lineWidth = borderWidthVisual * scaleFactor;
+                    ctx.strokeRect(cx, cy, cw, ch);
+                }
+            });
+
+            if (borderWidthVisual > 0) {
+                ctx.strokeStyle = borderColor;
+                ctx.lineWidth = borderWidthVisual * 2 * scaleFactor;
+                ctx.strokeRect(0, 0, canvasW, canvasH);
+            }
+
+            const link = document.createElement('a');
+            link.download = `mosaico-${wCm}x${hCm}cm-300dpi.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        });
+        // ==========================================
+
         function createArtRecord(name, dataUrl, naturalW, naturalH) {
             return {
                 name,
@@ -910,9 +1487,8 @@
             for (let i = 1; i <= pdf.numPages; i++) {
                 const page = await pdf.getPage(i);
                 const baseViewport = page.getViewport({ scale: 1.0 });
-                // 1 pt PDF = 1/72 pol -> para 300 DPI, scale = 300 / 72 ≈ 4.1667
                 const targetDpiScale = 300 / 72;
-                const maxPixels = 16000000; // ~16 MP por página para evitar estouro de memória em PDFs gigantes
+                const maxPixels = 16000000;
                 const currentPixels = baseViewport.width * targetDpiScale * baseViewport.height * targetDpiScale;
                 const safeScale = currentPixels > maxPixels
                     ? Math.sqrt(maxPixels / (baseViewport.width * baseViewport.height))
@@ -927,7 +1503,6 @@
                 ctx.imageSmoothingQuality = 'high';
                 await page.render({ canvasContext: ctx, viewport }).promise;
 
-                // PNG lossless evita artefatos de compressão em textos/traços vetoriais
                 const dataUrl = canvas.toDataURL('image/png');
                 records.push(createArtRecord(`${file.name} - Pág ${i}`, dataUrl, canvas.width, canvas.height));
             }
@@ -1020,11 +1595,10 @@
             });
         }
 
-        // Fator de rasterização visual da prancheta conforme qualidade escolhida
         function getPreviewScaleFactor() {
             if (viewQuality === 'pixel') return 2.0;
             if (viewQuality === 'enhanced') return 3.2;
-            return 5.0; // 'real': alta nitidez sem embaçar ao dar zoom
+            return 5.0;
         }
 
         async function renderSheetElement({ layout, scaleFactor, badgeText, showGridBorders, showCropMarks, getCellArtConfig, allowDeleteIndex }) {
@@ -1191,6 +1765,11 @@
         }
 
         async function updatePreview() {
+            if (isMosaicMode) {
+                renderMosaicWorkspace();
+                return;
+            }
+
             if (!hasAnyArtLoaded()) {
                 previewContainer.innerHTML = `
                     <div class="text-center theme-text-muted my-auto pt-32">
@@ -1296,7 +1875,6 @@
                     allowDeleteIndex: !isMultiplicatorMode ? undefined : null
                 });
 
-                // Adiciona botão de apagar individual no modo grade normal
                 if (!isMultiplicatorMode) {
                     const cells = sheet.querySelectorAll('.grid > div');
                     cells.forEach((cell, cellIdx) => {
