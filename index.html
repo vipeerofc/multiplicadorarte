@@ -1668,7 +1668,6 @@
                     cell.appendChild(cropMarks);
                 }
 
-                // Wrapper cobre 100% da célula para que "Ajustar" expanda igualmente nos 4 lados
                 const imgWrapper = document.createElement('div');
                 imgWrapper.className = 'relative overflow-hidden w-full h-full';
 
@@ -1850,7 +1849,7 @@
             if (isMultiplicatorMode && isFrontBackActive) {
                 const neededSheets = Math.ceil(qtyVal / layout.perPage);
                 const fbSpecs = getFrontBackSheetsSpec();
-                statsInfo.textContent = `Frente/Verso | ${layout.perPage}/folha | Qtd: ${qtyVal} un. (${neededSheets} ciclo(s))`;
+                statsInfo.textContent = `Frente/Verso | ${layout.perPage}/folha | Qtd: ${qtyVal} un. (${neededSheets} folha(s) por lado)`;
 
                 for (let sIdx = 0; sIdx < fbSpecs.length; sIdx++) {
                     const spec = fbSpecs[sIdx];
@@ -1875,12 +1874,13 @@
 
             if (isMultiplicatorMode) {
                 const neededSheets = Math.ceil(qtyVal / layout.perPage);
-                statsInfo.textContent = `Modo Multiplicador (Margem 5mm) | Cabem ${layout.perPage} por folha | Total Qtd: ${qtyVal} un. | Necessário: ${neededSheets} folha(s) (Exibindo 2 pág. de gabarito)`;
+                statsInfo.textContent = `Multiplicador (Margem 5mm) | ${layout.perPage}/folha | Total: ${qtyVal} un. (${neededSheets} folha(s) necessárias • 2 págs: Com/Sem linha)`;
             } else {
                 const totalPages = Math.ceil(loadedImages.length / layout.perPage);
                 statsInfo.textContent = `Total Arquivos: ${loadedImages.length} | Páginas: ${totalPages} (${layout.perPage} por folha ${layout.paper.name})`;
             }
 
+            // No modo multiplicador padrão, exibe apenas 2 páginas: 1 com linha e 1 sem linha
             const totalViews = isMultiplicatorMode ? 2 : Math.ceil(loadedImages.length / layout.perPage);
 
             for (let viewIndex = 0; viewIndex < totalViews; viewIndex++) {
@@ -1892,7 +1892,7 @@
                     scaleFactor,
                     sheetColor: sheetBgColor.value,
                     badgeText: isMultiplicatorMode
-                        ? (viewIndex === 0 ? '📄 PÁGINA 1: COM LINHAS DE CORTE NOS CANTOS' : '📄 PÁGINA 2: SEM LINHAS')
+                        ? (viewIndex === 0 ? '📄 PÁGINA 1: COM LINHA DE CORTE' : '📄 PÁGINA 2: SEM LINHA')
                         : null,
                     showGridBorders: !(isMultiplicatorMode && viewIndex === 1),
                     showCropMarks: !isMultiplicatorMode || viewIndex === 0,
@@ -2370,6 +2370,7 @@
                     return;
                 }
 
+                // No modo multiplicador padrão: somente 2 páginas (1 com linha e 1 sem linha), sem duplicar páginas
                 const totalPasses = isMultiplicatorMode ? 2 : Math.ceil(loadedImages.length / layout.perPage);
                 const vectorPagesList = [];
                 for (let passIndex = 0; passIndex < totalPasses; passIndex++) {
