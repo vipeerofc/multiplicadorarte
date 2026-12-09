@@ -310,8 +310,8 @@
                         <!-- Painel independente de Frente e Verso (puxa automaticamente Pág 1 = Frente e Pág 2 = Verso do arquivo anexado) -->
                         <div id="frontBackSlotsPanel" class="hidden space-y-2.5 pt-2 border-t theme-border">
                             <div class="flex items-center justify-between">
-                                <span class="text-[11px] font-bold uppercase tracking-wider text-[#3b82f6]">Frente / Verso (2 Frentes + 1 Verso)</span>
-                                <span class="text-[10px] theme-text-muted">Independentes</span>
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-[#3b82f6]">Frente / Verso</span>
+                                <span class="text-[10px] theme-text-muted">Pág 1 (Com/Sem linha) + Pág 2</span>
                             </div>
 
                             <!-- Slot Frente (Pág 1) -->
@@ -320,16 +320,23 @@
                                     <span class="text-xs font-bold theme-text-main">Frente (Pág 1 — Com e Sem Linha)</span>
                                 </div>
                                 <div id="frontFileName" class="text-[11px] theme-text-muted truncate">Aguardando arquivo anexado</div>
-                                <div class="grid grid-cols-2 gap-2 items-center pt-1">
+                                <div class="grid grid-cols-3 gap-2 items-center pt-1">
                                     <div>
-                                        <label class="block text-[10px] theme-text-muted mb-0.5">Proporção / Escala (%)</label>
+                                        <label class="block text-[10px] theme-text-muted mb-0.5">Proporção (%)</label>
                                         <input type="number" id="frontScaleInput" min="10" max="150" value="100" class="theme-input w-full border rounded px-2 py-1 text-xs">
                                     </div>
                                     <div>
                                         <label class="block text-[10px] theme-text-muted mb-0.5">Cor Sangria</label>
-                                        <div class="flex items-center gap-1.5">
-                                            <input type="color" id="frontBleedColor" value="#ffffff" class="theme-input w-8 h-7 border rounded cursor-pointer p-0.5">
-                                            <span id="frontBleedHex" class="text-[10px] uppercase theme-text-secondary">#FFFFFF</span>
+                                        <div class="flex items-center gap-1">
+                                            <input type="color" id="frontBleedColor" value="#ffffff" class="theme-input w-7 h-7 border rounded cursor-pointer p-0.5 shrink-0">
+                                            <span id="frontBleedHex" class="text-[9px] uppercase theme-text-secondary truncate">#FFFFFF</span>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] theme-text-muted mb-0.5">Cor Prancheta</label>
+                                        <div class="flex items-center gap-1">
+                                            <input type="color" id="frontSheetColor" value="#ffffff" class="theme-input w-7 h-7 border rounded cursor-pointer p-0.5 shrink-0">
+                                            <span id="frontSheetHex" class="text-[9px] uppercase theme-text-secondary truncate">#FFFFFF</span>
                                         </div>
                                     </div>
                                 </div>
@@ -341,16 +348,23 @@
                                     <span class="text-xs font-bold theme-text-main">Verso (Pág 2)</span>
                                 </div>
                                 <div id="backFileName" class="text-[11px] theme-text-muted truncate">Pág 2 do documento ou sem 2ª pág.</div>
-                                <div class="grid grid-cols-2 gap-2 items-center pt-1">
+                                <div class="grid grid-cols-3 gap-2 items-center pt-1">
                                     <div>
-                                        <label class="block text-[10px] theme-text-muted mb-0.5">Proporção / Escala (%)</label>
+                                        <label class="block text-[10px] theme-text-muted mb-0.5">Proporção (%)</label>
                                         <input type="number" id="backScaleInput" min="10" max="150" value="100" class="theme-input w-full border rounded px-2 py-1 text-xs">
                                     </div>
                                     <div>
                                         <label class="block text-[10px] theme-text-muted mb-0.5">Cor Sangria</label>
-                                        <div class="flex items-center gap-1.5">
-                                            <input type="color" id="backBleedColor" value="#ffffff" class="theme-input w-8 h-7 border rounded cursor-pointer p-0.5">
-                                            <span id="backBleedHex" class="text-[10px] uppercase theme-text-secondary">#FFFFFF</span>
+                                        <div class="flex items-center gap-1">
+                                            <input type="color" id="backBleedColor" value="#ffffff" class="theme-input w-7 h-7 border rounded cursor-pointer p-0.5 shrink-0">
+                                            <span id="backBleedHex" class="text-[9px] uppercase theme-text-secondary truncate">#FFFFFF</span>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] theme-text-muted mb-0.5">Cor Prancheta</label>
+                                        <div class="flex items-center gap-1">
+                                            <input type="color" id="backSheetColor" value="#ffffff" class="theme-input w-7 h-7 border rounded cursor-pointer p-0.5 shrink-0">
+                                            <span id="backSheetHex" class="text-[9px] uppercase theme-text-secondary truncate">#FFFFFF</span>
                                         </div>
                                     </div>
                                 </div>
@@ -649,11 +663,15 @@
         const frontScaleInput = document.getElementById('frontScaleInput');
         const frontBleedColor = document.getElementById('frontBleedColor');
         const frontBleedHex = document.getElementById('frontBleedHex');
+        const frontSheetColor = document.getElementById('frontSheetColor');
+        const frontSheetHex = document.getElementById('frontSheetHex');
 
         const backFileName = document.getElementById('backFileName');
         const backScaleInput = document.getElementById('backScaleInput');
         const backBleedColor = document.getElementById('backBleedColor');
         const backBleedHex = document.getElementById('backBleedHex');
+        const backSheetColor = document.getElementById('backSheetColor');
+        const backSheetHex = document.getElementById('backSheetHex');
 
         // Controles Mosaico
         const mosaicWidthCm = document.getElementById('mosaicWidthCm');
@@ -783,7 +801,6 @@
                 applyTransform();
             }
 
-            // Só dá zoom com scroll se Shift estiver pressionado
             viewport.addEventListener('wheel', (e) => {
                 if (!e.shiftKey) return;
                 e.preventDefault();
@@ -791,7 +808,6 @@
                 zoomAtPoint(factor, e.clientX, e.clientY);
             }, { passive: false });
 
-            // Só arrasta a visualização se Shift estiver pressionado
             viewport.addEventListener('mousedown', (e) => {
                 if (e.shiftKey && e.button === 0) {
                     e.preventDefault();
@@ -913,8 +929,24 @@
             generateOptimizedPdfBtn.disabled = disabled;
         }
 
-        sheetBgColor.addEventListener('input', (e) => { sheetBgColorText.value = e.target.value; updatePreview(); });
-        sheetBgColorText.addEventListener('input', (e) => { if (/^#[0-9A-F]{6}$/i.test(e.target.value)) { sheetBgColor.value = e.target.value; updatePreview(); } });
+        sheetBgColor.addEventListener('input', (e) => {
+            sheetBgColorText.value = e.target.value;
+            frontSheetColor.value = e.target.value;
+            frontSheetHex.textContent = e.target.value.toUpperCase();
+            backSheetColor.value = e.target.value;
+            backSheetHex.textContent = e.target.value.toUpperCase();
+            updatePreview();
+        });
+        sheetBgColorText.addEventListener('input', (e) => {
+            if (/^#[0-9A-F]{6}$/i.test(e.target.value)) {
+                sheetBgColor.value = e.target.value;
+                frontSheetColor.value = e.target.value;
+                frontSheetHex.textContent = e.target.value.toUpperCase();
+                backSheetColor.value = e.target.value;
+                backSheetHex.textContent = e.target.value.toUpperCase();
+                updatePreview();
+            }
+        });
         bleedBgColor.addEventListener('input', (e) => { bleedBgColorText.value = e.target.value; updatePreview(); });
         bleedBgColorText.addEventListener('input', (e) => { if (/^#[0-9A-F]{6}$/i.test(e.target.value)) { bleedBgColor.value = e.target.value; updatePreview(); } });
 
@@ -931,8 +963,18 @@
             updatePreview();
         });
 
+        frontSheetColor.addEventListener('input', (e) => {
+            frontSheetHex.textContent = e.target.value.toUpperCase();
+            updatePreview();
+        });
+
         backBleedColor.addEventListener('input', (e) => {
             backBleedHex.textContent = e.target.value.toUpperCase();
+            updatePreview();
+        });
+
+        backSheetColor.addEventListener('input', (e) => {
+            backSheetHex.textContent = e.target.value.toUpperCase();
             updatePreview();
         });
 
@@ -1008,6 +1050,10 @@
                 toggleFrontBackBtn.classList.remove('theme-btn-secondary');
                 toggleFrontBackBtn.classList.add('bg-[#3b82f6]', 'text-white', 'border-[#3b82f6]');
                 frontBackSlotsPanel.classList.remove('hidden');
+                frontSheetColor.value = sheetBgColor.value;
+                frontSheetHex.textContent = sheetBgColor.value.toUpperCase();
+                backSheetColor.value = sheetBgColor.value;
+                backSheetHex.textContent = sheetBgColor.value.toUpperCase();
                 syncFrontBackFromLoadedImages();
             } else {
                 toggleFrontBackBtn.classList.add('theme-btn-secondary');
@@ -1559,10 +1605,10 @@
             return 5.0;
         }
 
-        async function renderSheetElement({ layout, scaleFactor, badgeText, showGridBorders, showCropMarks, getCellArtConfig }) {
+        async function renderSheetElement({ layout, scaleFactor, sheetColor, badgeText, showGridBorders, showCropMarks, getCellArtConfig }) {
             const sheet = document.createElement('div');
             sheet.className = 'sheet-preview relative overflow-hidden mb-8 shrink-0';
-            sheet.style.backgroundColor = sheetBgColor.value;
+            sheet.style.backgroundColor = sheetColor || sheetBgColor.value;
             sheet.style.width = `${layout.paper.width * scaleFactor}px`;
             sheet.style.height = `${layout.paper.height * scaleFactor}px`;
 
@@ -1612,9 +1658,9 @@
                 }
 
                 const imgWrapper = document.createElement('div');
+                imgWrapper.className = 'flex items-center justify-center overflow-hidden relative';
                 imgWrapper.style.width = `${scalePct * 100}%`;
                 imgWrapper.style.height = `${scalePct * 100}%`;
-                imgWrapper.className = 'flex items-center justify-center overflow-hidden relative w-full h-full';
 
                 const img = document.createElement('img');
                 let imgSrc = (imgData.mode === 'crop' && imgData.croppedSrc) ? imgData.croppedSrc : imgData.src;
@@ -1708,30 +1754,34 @@
             return sheet;
         }
 
-        // Monta a lista de pranchetas quando Frente/Verso está ativo no Multiplicador:
-        // 1) Frente COM linhas de corte | 2) Frente SEM linhas de corte | 3) Verso
-        function getFrontBackSheetsSpec(layout) {
+        // Sequência Frente/Verso no Multiplicador:
+        // 1) Frente COM linha de corte (Pág 1)
+        // 2) Frente SEM linha de corte (Pág 1 sem linha)
+        // 3) Verso (Pág 2)
+        function getFrontBackSheetsSpec() {
             const specs = [];
             const activeFront = frontItem || loadedImages[0];
-            const fScale = (parseFloat(frontScaleInput.value) || 100) / 100;
-            const bScale = (parseFloat(backScaleInput.value) || 100) / 100;
+            const fScale = Math.max(0.1, (parseFloat(frontScaleInput.value) || 100) / 100);
+            const bScale = Math.max(0.1, (parseFloat(backScaleInput.value) || 100) / 100);
 
             if (activeFront) {
                 specs.push({
-                    badgeText: '📄 1. FRENTE (COM LINHAS DE CORTE)',
+                    badgeText: '📄 PÁG 1 — FRENTE (COM LINHA)',
                     imgData: activeFront,
                     scalePct: fScale,
                     bleedColor: frontBleedColor.value,
+                    sheetColor: frontSheetColor.value,
                     showGridBorders: true,
                     showCropMarks: true,
                     withPdfCropMarks: true,
                     editTargetType: 'front'
                 });
                 specs.push({
-                    badgeText: '📄 2. FRENTE (SEM LINHAS)',
+                    badgeText: '📄 PÁG 1 — FRENTE (SEM LINHA)',
                     imgData: activeFront,
                     scalePct: fScale,
                     bleedColor: frontBleedColor.value,
+                    sheetColor: frontSheetColor.value,
                     showGridBorders: false,
                     showCropMarks: false,
                     withPdfCropMarks: false,
@@ -1741,10 +1791,11 @@
 
             if (backItem) {
                 specs.push({
-                    badgeText: '📄 3. VERSO (PÁG 2)',
+                    badgeText: '📄 PÁG 2 — VERSO',
                     imgData: backItem,
                     scalePct: bScale,
                     bleedColor: backBleedColor.value,
+                    sheetColor: backSheetColor.value,
                     showGridBorders: true,
                     showCropMarks: true,
                     withPdfCropMarks: true,
@@ -1785,14 +1836,15 @@
 
             if (isMultiplicatorMode && isFrontBackActive) {
                 const neededSheets = Math.ceil(qtyVal / layout.perPage);
-                const fbSpecs = getFrontBackSheetsSpec(layout);
-                statsInfo.textContent = `Frente/Verso (2 Frentes + 1 Verso) | ${layout.perPage}/folha | Qtd: ${qtyVal} un. (${neededSheets} ciclo(s))`;
+                const fbSpecs = getFrontBackSheetsSpec();
+                statsInfo.textContent = `Frente/Verso | ${layout.perPage}/folha | Qtd: ${qtyVal} un. (${neededSheets} ciclo(s))`;
 
                 for (let sIdx = 0; sIdx < fbSpecs.length; sIdx++) {
                     const spec = fbSpecs[sIdx];
                     const sheet = await renderSheetElement({
                         layout,
                         scaleFactor,
+                        sheetColor: spec.sheetColor,
                         badgeText: spec.badgeText,
                         showGridBorders: spec.showGridBorders,
                         showCropMarks: spec.showCropMarks,
@@ -1825,6 +1877,7 @@
                 const sheet = await renderSheetElement({
                     layout,
                     scaleFactor,
+                    sheetColor: sheetBgColor.value,
                     badgeText: isMultiplicatorMode
                         ? (viewIndex === 0 ? '📄 PÁGINA 1: COM LINHAS DE CORTE NOS CANTOS' : '📄 PÁGINA 2: SEM LINHAS')
                         : null,
@@ -2081,17 +2134,6 @@
                 const mmToPt = 2.83465;
                 const globalScalePct = parseInt(scaleRange.value) / 100;
 
-                const docDefinition = {
-                    pageSize: { width: layout.paper.width * mmToPt, height: layout.paper.height * mmToPt },
-                    pageOrientation: 'portrait',
-                    pageMargins: [layout.marginLeft * mmToPt, layout.marginTop * mmToPt, 0, 0],
-                    background: () => [{
-                        canvas: [{ type: 'rect', x: 0, y: 0, w: layout.paper.width * mmToPt, h: layout.paper.height * mmToPt, color: sheetBgColor.value }]
-                    }],
-                    content: [],
-                    defaultStyle: { font: 'Roboto' }
-                };
-
                 const qtyVal = parseInt(customQty.value);
                 const isMultiplicatorMode = isCustomSizeActive && qtyVal > 0;
 
@@ -2138,7 +2180,9 @@
                 };
 
                 if (isMultiplicatorMode && isFrontBackActive) {
-                    const pagesToBuild = getFrontBackSheetsSpec(layout);
+                    const pagesToBuild = getFrontBackSheetsSpec();
+                    const fbContent = [];
+
                     for (let idx = 0; idx < pagesToBuild.length; idx++) {
                         const p = pagesToBuild[idx];
                         const tbl = await buildGridTableForSide({
@@ -2147,15 +2191,44 @@
                             bleedColor: p.bleedColor,
                             withCropMarks: p.withPdfCropMarks
                         });
-                        docDefinition.content.push(tbl);
+                        fbContent.push({
+                            canvas: [{
+                                type: 'rect',
+                                x: -layout.marginLeft * mmToPt,
+                                y: -layout.marginTop * mmToPt,
+                                w: layout.paper.width * mmToPt,
+                                h: layout.paper.height * mmToPt,
+                                color: p.sheetColor
+                            }]
+                        });
+                        fbContent.push(tbl);
                         if (idx < pagesToBuild.length - 1) {
-                            docDefinition.content.push({ text: '', pageBreak: 'after' });
+                            fbContent.push({ text: '', pageBreak: 'after' });
                         }
                     }
 
-                    pdfMake.createPdf(docDefinition).download(`multiplicador_frente_verso_${layout.paper.name}${suffix}.pdf`);
+                    const fbDocDefinition = {
+                        pageSize: { width: layout.paper.width * mmToPt, height: layout.paper.height * mmToPt },
+                        pageOrientation: 'portrait',
+                        pageMargins: [layout.marginLeft * mmToPt, layout.marginTop * mmToPt, 0, 0],
+                        content: fbContent,
+                        defaultStyle: { font: 'Roboto' }
+                    };
+
+                    pdfMake.createPdf(fbDocDefinition).download(`multiplicador_frente_verso_${layout.paper.name}${suffix}.pdf`);
                     return;
                 }
+
+                const docDefinition = {
+                    pageSize: { width: layout.paper.width * mmToPt, height: layout.paper.height * mmToPt },
+                    pageOrientation: 'portrait',
+                    pageMargins: [layout.marginLeft * mmToPt, layout.marginTop * mmToPt, 0, 0],
+                    background: () => [{
+                        canvas: [{ type: 'rect', x: 0, y: 0, w: layout.paper.width * mmToPt, h: layout.paper.height * mmToPt, color: sheetBgColor.value }]
+                    }],
+                    content: [],
+                    defaultStyle: { font: 'Roboto' }
+                };
 
                 const totalPasses = isMultiplicatorMode ? 2 : Math.ceil(loadedImages.length / layout.perPage);
 
