@@ -603,6 +603,7 @@
         let backItem = null;
         let viewQuality = 'real';
         let editingTarget = null;
+        let cropSourceDataUrl = '';
 
         let mosaicCellsData = [];
         let mosaicSelectedIndex = null;
@@ -754,9 +755,6 @@
         qualityEnhancedBtn.addEventListener('click', () => setViewQuality('enhanced'));
         qualityRealBtn.addEventListener('click', () => setViewQuality('real'));
 
-        // ==========================================
-        // ZOOM E PAN SOMENTE COM SHIFT PRESSIONADO
-        // ==========================================
         let isShiftDown = false;
 
         function createShiftOnlyPanZoomController({ viewport, stage, zoomLabel, zoomInBtn, zoomOutBtn, resetBtn, minScale = 0.25, maxScale = 6 }) {
@@ -1458,7 +1456,7 @@
         });
 
         // ==========================================
-        // ARQUIVOS DE IMAGEM E PDF VETORIAL (SEM RASTERIZAR O VETOR)
+        // ARQUIVOS DE IMAGEM E PDF VETORIAL
         // ==========================================
         function createArtRecord({ name, dataUrl, naturalW, naturalH, isVectorPdf = false, pdfBytes = null, pdfPageIndex = 0, svgMarkup = null }) {
             return {
@@ -1500,8 +1498,6 @@
             });
         }
 
-        // Extrai SVG vetorial real de cada página do PDF para visualização sem perder qualidade vetorial,
-        // e guarda os bytes originais do PDF para embutir vetor no PDF final via pdf-lib.
         async function renderPdfPagesToRecords(file) {
             const records = [];
             const arrayBuffer = await file.arrayBuffer();
@@ -1527,10 +1523,9 @@
                     svgMarkup = null;
                 }
 
-                // Fallback de alta resolução apenas se o ambiente não suportar SVGGraphics
                 let fallbackDataUrl = '';
                 if (!svgMarkup) {
-                    const hiResViewport = page.getViewport({ scale: 4.1667 }); // ~300 DPI
+                    const hiResViewport = page.getViewport({ scale: 4.1667 });
                     const c = document.createElement('canvas');
                     c.width = Math.round(hiResViewport.width);
                     c.height = Math.round(hiResViewport.height);
@@ -1643,7 +1638,6 @@
         }
 
         function buildArtVisualNode(imgData, { widthPx, heightPx, leftPx, topPx, isFit, rotateDeg = 0, flipX = false }) {
-            // Se for PDF vetor sem recorte, renderiza SVG vetorial puro sem perder nitidez
             if (imgData.isVectorPdf && imgData.svgMarkup && imgData.mode !== 'crop') {
                 const host = document.createElement('div');
                 host.className = 'absolute select-none pointer-events-none flex items-center justify-center';
@@ -2004,23 +1998,54 @@
             return null;
         }
 
-        function openCropModal(target) {
+        async function getCropSourceImageDataUrl(imgData) {
+            if (imgData.mode === 'crop' && imgData.croppedSrc) {
+                return imgData.croppedSrc;
+            }
+            if (imgData.originalSrc) return imgData.originalSrc;
+            if (imgData.isVectorPdf && imgData.svgMarkup) {
+                const svgBlob = new Blob([imgData.svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
+                const url = URL.createObjectURL(svgBlob);
+                const svgImg = new Image();
+                svgImg.src = url;
+                await new Promise(r => { svgImg.onload = r; });
+                const scale = Math.min(4, 2400 / Math.max(imgData.naturalW || 600, imgData.naturalH || 600));
+                const c = document.createElement('canvas');
+                c.width = Math.max(1, Math.round((imgData.naturalW || 600) * scale));
+                c.height = Math.max(1, Math.round((imgData.naturalH || 600) * scale));
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, c.width, c.height);
+                ctx.drawImage(svgImg, 0, 0, c.width, c.height);
+                URL.revokeObjectURL(url);
+                const outUrl = c.toDataURL('image/png');
+                imgData.originalSrc = outUrl;
+                imgData.naturalW = c.width;
+                imgData.naturalH = c.height;
+                return outUrl;
+            }
+            return imgData.src || '';
+        }
+
+        async function openCropModal(target) {
             editingTarget = target;
             const imgData = resolveTargetArtRecord(target);
             if (!imgData) return;
 
             cropPanZoom.reset();
-            cropModalImg.src = imgData.originalSrc; 
+            const sourceUrl = await getCropSourceImageDataUrl(imgData);
+            cropSourceDataUrl = sourceUrl;
+            cropModalImg.src = sourceUrl;
             cropModal.classList.remove('hidden');
 
             const positionInitialCropBox = () => {
-                const wrapperW = cropAreaWrapper.clientWidth;
-                const wrapperH = cropAreaWrapper.clientHeight;
-                const dispW = cropModalImg.clientWidth;
-                const dispH = cropModalImg.clientHeight;
+                const wrapperW = cropAreaWrapper.clientWidth || 560;
+                const wrapperH = cropAreaWrapper.clientHeight || 420;
+                const dispW = cropModalImg.clientWidth || wrapperW * 0.7;
+                const dispH = cropModalImg.clientHeight || wrapperH * 0.7;
                 
-                cropData.w = Math.min(dispW * 0.8, 300);
-                cropData.h = Math.min(dispH * 0.8, 300);
+                cropData.w = Math.max(60, Math.min(dispW * 0.8, 300));
+                cropData.h = Math.max(60, Math.min(dispH * 0.8, 300));
                 cropData.x = (wrapperW - cropData.w) / 2;
                 cropData.y = (wrapperH - cropData.h) / 2;
                 
@@ -2095,41 +2120,64 @@
         });
 
         window.addEventListener('mouseup', () => { isCropping = false; activeHandle = null; });
-        closeModalBtn.onclick = () => cropModal.classList.add('hidden');
-        cancelCropBtn.onclick = () => cropModal.classList.add('hidden');
+        closeModalBtn.onclick = () => { isCropping = false; cropModal.classList.add('hidden'); };
+        cancelCropBtn.onclick = () => { isCropping = false; cropModal.classList.add('hidden'); };
 
-        confirmCropBtn.onclick = () => {
+        // Correção do recorte: usa as posições reais do retângulo da imagem e do cropBox dentro do wrapper
+        confirmCropBtn.onclick = async () => {
+            isCropping = false;
             const imgData = resolveTargetArtRecord(editingTarget);
             if (imgData) {
-                const displayedW = cropModalImg.offsetWidth;
-                const displayedH = cropModalImg.offsetHeight;
-                const ratio = imgData.naturalW / displayedW;
+                const srcUrl = cropSourceDataUrl || await getCropSourceImageDataUrl(imgData);
+                const img = new Image();
+                img.src = srcUrl;
+                await new Promise(r => { img.onload = r; });
 
-                const imgLeftOffset = (cropAreaWrapper.clientWidth - displayedW) / 2;
-                const imgTopOffset = (cropAreaWrapper.clientHeight - displayedH) / 2;
+                const natW = img.naturalWidth || imgData.naturalW || 1000;
+                const natH = img.naturalHeight || imgData.naturalH || 1000;
 
-                const sx = Math.max(0, (cropData.x - imgLeftOffset) * ratio);
-                const sy = Math.max(0, (cropData.y - imgTopOffset) * ratio);
-                const sw = Math.min(imgData.naturalW - sx, cropData.w * ratio);
-                const sh = Math.min(imgData.naturalH - sy, cropData.h * ratio);
+                const wrapperRect = cropAreaWrapper.getBoundingClientRect();
+                const imgRect = cropModalImg.getBoundingClientRect();
+                const boxRect = cropBox.getBoundingClientRect();
+
+                const zoom = cropPanZoom.state.scale || 1;
+                const dispW = imgRect.width / zoom;
+                const dispH = imgRect.height / zoom;
+
+                const imgLeftInWrapper = (imgRect.left - wrapperRect.left - cropPanZoom.state.panX) / zoom;
+                const imgTopInWrapper = (imgRect.top - wrapperRect.top - cropPanZoom.state.panY) / zoom;
+                const boxLeftInWrapper = (boxRect.left - wrapperRect.left - cropPanZoom.state.panX) / zoom;
+                const boxTopInWrapper = (boxRect.top - wrapperRect.top - cropPanZoom.state.panY) / zoom;
+                const boxWInWrapper = boxRect.width / zoom;
+                const boxHInWrapper = boxRect.height / zoom;
+
+                const ratioX = natW / Math.max(1, dispW);
+                const ratioY = natH / Math.max(1, dispH);
+
+                const sx = Math.max(0, Math.min(natW - 1, (boxLeftInWrapper - imgLeftInWrapper) * ratioX));
+                const sy = Math.max(0, Math.min(natH - 1, (boxTopInWrapper - imgTopInWrapper) * ratioY));
+                const sw = Math.max(10, Math.min(natW - sx, boxWInWrapper * ratioX));
+                const sh = Math.max(10, Math.min(natH - sy, boxHInWrapper * ratioY));
 
                 const canvas = document.createElement('canvas');
                 canvas.width = Math.round(sw); 
                 canvas.height = Math.round(sh);
                 const ctx = canvas.getContext('2d');
-                
-                const img = new Image();
-                img.src = imgData.originalSrc;
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
                 ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
+                const croppedPng = canvas.toDataURL('image/png');
                 imgData.mode = 'crop';
-                imgData.croppedSrc = canvas.toDataURL('image/png');
-                imgData.src = imgData.croppedSrc; 
-                imgData.naturalW = sw;
-                imgData.naturalH = sh;
+                imgData.croppedSrc = croppedPng;
+                imgData.src = croppedPng;
+                imgData.originalSrc = croppedPng;
+                imgData.isVectorPdf = false;
+                imgData.naturalW = canvas.width;
+                imgData.naturalH = canvas.height;
                 imgData.offsetX = 0; 
                 imgData.offsetY = 0;
-                updatePreview();
+                await updatePreview();
             }
             cropModal.classList.add('hidden');
         };
@@ -2215,11 +2263,10 @@
             return PDFLib.rgb(isNaN(r) ? 1 : r, isNaN(g) ? 1 : g, isNaN(b) ? 1 : b);
         }
 
-        // Exportação vetorial nativa com pdf-lib quando todos os itens da página forem PDF vetor
         async function tryExportNativeVectorPdf(pagesList, layout, fileName) {
             if (!window.PDFLib) return false;
             const allVectorPdf = pagesList.every(pageCells =>
-                pageCells.every(c => !c || !c.imgData || (c.imgData.isVectorPdf && c.imgData.pdfBytes && c.imgData.mode !== 'crop'))
+                pageCells.cells.every(c => !c || !c.imgData || (c.imgData.isVectorPdf && c.imgData.pdfBytes && c.imgData.mode !== 'crop'))
             );
             if (!allVectorPdf) return false;
 
@@ -2251,7 +2298,6 @@
                     const row = Math.floor(idx / layout.cols);
                     const col = idx % layout.cols;
                     const cellX = marginLeftPt + col * cellWpt;
-                    // PDF-lib tem origem (0,0) no canto inferior esquerdo
                     const cellYTop = marginTopPt + row * cellHpt;
                     const cellYBottom = pageHpt - cellYTop - cellHpt;
 
@@ -2279,9 +2325,7 @@
 
                     const srcW = embeddedPage.width;
                     const srcH = embeddedPage.height;
-                    const drawScale = cellCfg.imgData.mode === 'fit'
-                        ? Math.min(innerW / srcW, innerH / srcH)
-                        : Math.min(innerW / srcW, innerH / srcH);
+                    const drawScale = Math.min(innerW / srcW, innerH / srcH);
 
                     const drawW = srcW * drawScale;
                     const drawH = srcH * drawScale;
@@ -2301,16 +2345,12 @@
                         const yBot = cellYBottom;
                         const yTop = cellYBottom + cellHpt;
 
-                        // Canto superior esquerdo
                         page.drawLine({ start: { x: x0, y: yTop - len }, end: { x: x0, y: yTop }, thickness: 0.5, color: markColor });
                         page.drawLine({ start: { x: x0, y: yTop }, end: { x: x0 + len, y: yTop }, thickness: 0.5, color: markColor });
-                        // Canto superior direito
                         page.drawLine({ start: { x: x1 - len, y: yTop }, end: { x: x1, y: yTop }, thickness: 0.5, color: markColor });
                         page.drawLine({ start: { x: x1, y: yTop }, end: { x: x1, y: yTop - len }, thickness: 0.5, color: markColor });
-                        // Canto inferior esquerdo
                         page.drawLine({ start: { x: x0, y: yBot + len }, end: { x: x0, y: yBot }, thickness: 0.5, color: markColor });
                         page.drawLine({ start: { x: x0, y: yBot }, end: { x: x0 + len, y: yBot }, thickness: 0.5, color: markColor });
-                        // Canto inferior direito
                         page.drawLine({ start: { x: x1 - len, y: yBot }, end: { x: x1, y: yBot }, thickness: 0.5, color: markColor });
                         page.drawLine({ start: { x: x1, y: yBot }, end: { x: x1, y: yBot + len }, thickness: 0.5, color: markColor });
                     }
