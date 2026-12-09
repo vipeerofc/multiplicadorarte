@@ -179,11 +179,11 @@
             image-rendering: -webkit-optimize-contrast;
         }
 
-        /* Cursores para Pan com Shift */
-        .pan-ready { cursor: grab !important; }
-        .pan-ready * { cursor: grab !important; }
-        .pan-active { cursor: grabbing !important; }
-        .pan-active * { cursor: grabbing !important; }
+        /* Cursores para Zoom/Pan somente ao segurar Shift */
+        .shift-zoom-pan-ready { cursor: grab !important; }
+        .shift-zoom-pan-ready * { cursor: grab !important; }
+        .shift-zoom-pan-active { cursor: grabbing !important; }
+        .shift-zoom-pan-active * { cursor: grabbing !important; }
 
         /* Scrollbar adaptável ao tema */
         ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -307,21 +307,19 @@
                             <input type="number" id="customQty" min="1" placeholder="Ex: 100 cópias" class="theme-input w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-[#3b82f6] focus:outline-none">
                         </div>
 
-                        <!-- Painel independente de Frente e Verso -->
+                        <!-- Painel independente de Frente e Verso (puxa automaticamente Pág 1 = Frente e Pág 2 = Verso do arquivo anexado) -->
                         <div id="frontBackSlotsPanel" class="hidden space-y-2.5 pt-2 border-t theme-border">
                             <div class="flex items-center justify-between">
-                                <span class="text-[11px] font-bold uppercase tracking-wider text-[#3b82f6]">Pranchetas Independentes</span>
-                                <span class="text-[10px] theme-text-muted">Sem afetar o outro lado</span>
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-[#3b82f6]">Frente / Verso (2 Frentes + 1 Verso)</span>
+                                <span class="text-[10px] theme-text-muted">Independentes</span>
                             </div>
 
-                            <!-- Slot Frente -->
+                            <!-- Slot Frente (Pág 1) -->
                             <div class="theme-panel border rounded-lg p-2.5 space-y-2">
                                 <div class="flex items-center justify-between gap-2">
-                                    <span class="text-xs font-bold theme-text-main">1. Frente</span>
-                                    <button id="selectFrontFileBtn" type="button" class="theme-btn-secondary border px-2 py-1 rounded text-[11px] font-semibold cursor-pointer">Escolher Arquivo</button>
-                                    <input type="file" id="frontFileInput" accept="image/*,application/pdf" class="hidden">
+                                    <span class="text-xs font-bold theme-text-main">Frente (Pág 1 — Com e Sem Linha)</span>
                                 </div>
-                                <div id="frontFileName" class="text-[11px] theme-text-muted truncate">Usando 1º arquivo carregado</div>
+                                <div id="frontFileName" class="text-[11px] theme-text-muted truncate">Aguardando arquivo anexado</div>
                                 <div class="grid grid-cols-2 gap-2 items-center pt-1">
                                     <div>
                                         <label class="block text-[10px] theme-text-muted mb-0.5">Proporção / Escala (%)</label>
@@ -337,14 +335,12 @@
                                 </div>
                             </div>
 
-                            <!-- Slot Verso -->
+                            <!-- Slot Verso (Pág 2) -->
                             <div class="theme-panel border rounded-lg p-2.5 space-y-2">
                                 <div class="flex items-center justify-between gap-2">
-                                    <span class="text-xs font-bold theme-text-main">2. Verso</span>
-                                    <button id="selectBackFileBtn" type="button" class="theme-btn-secondary border px-2 py-1 rounded text-[11px] font-semibold cursor-pointer">Escolher Arquivo</button>
-                                    <input type="file" id="backFileInput" accept="image/*,application/pdf" class="hidden">
+                                    <span class="text-xs font-bold theme-text-main">Verso (Pág 2)</span>
                                 </div>
-                                <div id="backFileName" class="text-[11px] theme-text-muted truncate">Nenhum arquivo no verso</div>
+                                <div id="backFileName" class="text-[11px] theme-text-muted truncate">Pág 2 do documento ou sem 2ª pág.</div>
                                 <div class="grid grid-cols-2 gap-2 items-center pt-1">
                                     <div>
                                         <label class="block text-[10px] theme-text-muted mb-0.5">Proporção / Escala (%)</label>
@@ -478,11 +474,11 @@
             </div>
 
             <p id="cursorTip" class="text-xs theme-text-secondary mb-3 theme-subpanel p-2.5 rounded-lg border">
-                💡 <strong class="text-[#3b82f6]">Dica:</strong> Use a <strong>rodinha do mouse</strong> para dar zoom onde o cursor aponta e segure <strong>Shift + Clique e Arraste</strong> para mover a prancheta livremente!
+                💡 <strong class="text-[#3b82f6]">Dica:</strong> Segure <strong>Shift + Scroll</strong> para dar zoom no cursor e <strong>Shift + Clique e Arraste</strong> para mover livremente!
             </p>
 
-            <!-- Área de Preview com Zoom e Pan (Shift + Arrastar) -->
-            <div id="previewViewport" class="flex-grow theme-workspace border rounded-xl overflow-hidden relative select-none min-h-[680px] view-quality-real">
+            <!-- Área de Preview com Zoom e Pan liberados apenas com Shift -->
+            <div id="previewViewport" class="flex-grow theme-workspace border rounded-xl overflow-auto relative select-none min-h-[680px] view-quality-real">
                 <div id="previewCanvas" class="w-full min-h-full p-8 flex flex-col items-center justify-start gap-8 origin-top-left will-change-transform">
                     <div class="text-center theme-text-muted my-auto pt-32">
                         <svg class="mx-auto h-16 w-16 opacity-50 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -527,7 +523,7 @@
                 </div>
                 <button id="closeModalBtn" class="theme-text-muted hover:opacity-75 font-bold text-xl">&times;</button>
             </div>
-            <p class="text-[11px] theme-text-muted -mt-2">Scroll do mouse dá zoom no cursor • Segure <strong>Shift + Arraste</strong> para mover a imagem</p>
+            <p class="text-[11px] theme-text-muted -mt-2">Segure <strong>Shift + Scroll</strong> para zoom no cursor • Segure <strong>Shift + Arraste</strong> para mover a imagem</p>
             <div id="cropAreaWrapper" class="relative w-full h-[420px] theme-workspace border rounded-lg overflow-hidden select-none">
                 <div id="cropTransformStage" class="w-full h-full relative flex items-center justify-center origin-top-left will-change-transform">
                     <img id="cropModalImg" class="max-h-full max-w-full object-contain pointer-events-none" src="" alt="Recorte">
@@ -566,7 +562,6 @@
             localStorage.setItem('impactHausTheme', isLight ? 'light' : 'dark');
         }
 
-        // Carrega tema salvo (padrão: escuro)
         const savedTheme = localStorage.getItem('impactHausTheme');
         applyTheme(savedTheme === 'light');
 
@@ -599,8 +594,8 @@
         let isMosaicMode = false;
         let frontItem = null;
         let backItem = null;
-        let viewQuality = 'real'; // 'pixel' | 'enhanced' | 'real'
-        let editingTarget = null; // { type: 'list' | 'front' | 'back', index?: number }
+        let viewQuality = 'real';
+        let editingTarget = null;
 
         // Estado do Criador de Mosaico
         let mosaicCellsData = [];
@@ -650,15 +645,11 @@
         const customHeight = document.getElementById('customHeight');
         const customQty = document.getElementById('customQty');
 
-        const selectFrontFileBtn = document.getElementById('selectFrontFileBtn');
-        const frontFileInput = document.getElementById('frontFileInput');
         const frontFileName = document.getElementById('frontFileName');
         const frontScaleInput = document.getElementById('frontScaleInput');
         const frontBleedColor = document.getElementById('frontBleedColor');
         const frontBleedHex = document.getElementById('frontBleedHex');
 
-        const selectBackFileBtn = document.getElementById('selectBackFileBtn');
-        const backFileInput = document.getElementById('backFileInput');
         const backFileName = document.getElementById('backFileName');
         const backScaleInput = document.getElementById('backScaleInput');
         const backBleedColor = document.getElementById('backBleedColor');
@@ -698,7 +689,6 @@
         let activeHandle = null;
         let startMouseX, startMouseY, startBoxX, startBoxY, startBoxW, startBoxH;
 
-        // Alternância para Criador de Mosaico
         function setMosaicMode(enabled) {
             isMosaicMode = enabled;
             if (enabled) {
@@ -708,7 +698,7 @@
                 qualityToggleGroup.classList.add('hidden');
                 sidebarTitle.textContent = '1. Criador de Mosaico';
                 mosaicBtnLabel.textContent = 'Mosaico Ativo';
-                cursorTip.innerHTML = '💡 <strong class="text-[#10b981]">Mosaico:</strong> Clique em um quadro para dar zoom ou arrastar a foto dentro dele • <strong>Scroll</strong> dá zoom na prancheta e <strong>Shift + Arraste</strong> move a folha!';
+                cursorTip.innerHTML = '💡 <strong class="text-[#10b981]">Mosaico:</strong> Clique em um quadro para dar zoom ou arrastar a foto dentro dele • Segure <strong>Shift + Scroll</strong> para zoom e <strong>Shift + Arraste</strong> para mover!';
                 if (mosaicCellsData.length === 0) {
                     generateMosaicLayout(true);
                 } else {
@@ -724,7 +714,7 @@
                 mosaicSelectedIndex = null;
                 sidebarTitle.textContent = '1. Configurações & Prancheta';
                 mosaicBtnLabel.textContent = 'Criador de Mosaico';
-                cursorTip.innerHTML = '💡 <strong class="text-[#3b82f6]">Dica:</strong> Use a <strong>rodinha do mouse</strong> para dar zoom onde o cursor aponta e segure <strong>Shift + Clique e Arraste</strong> para mover a prancheta livremente!';
+                cursorTip.innerHTML = '💡 <strong class="text-[#3b82f6]">Dica:</strong> Segure <strong>Shift + Scroll</strong> para dar zoom no cursor e <strong>Shift + Clique e Arraste</strong> para mover livremente!';
                 updatePreview();
             }
         }
@@ -732,7 +722,6 @@
         toggleMosaicModeBtn.addEventListener('click', () => setMosaicMode(!isMosaicMode));
         backFromMosaicBtn.addEventListener('click', () => setMosaicMode(false));
 
-        // Controle dos 3 botões de qualidade da prancheta
         function setViewQuality(mode) {
             viewQuality = mode;
             [qualityPixelBtn, qualityEnhancedBtn, qualityRealBtn].forEach(btn => {
@@ -758,11 +747,11 @@
         qualityRealBtn.addEventListener('click', () => setViewQuality('real'));
 
         // ==========================================
-        // SISTEMA DE ZOOM E PAN (SHIFT + ARRASTAR)
+        // ZOOM E PAN SOMENTE COM SHIFT PRESSIONADO
         // ==========================================
         let isShiftDown = false;
 
-        function createPanZoomController({ viewport, stage, zoomLabel, zoomInBtn, zoomOutBtn, resetBtn, minScale = 0.2, maxScale = 6 }) {
+        function createShiftOnlyPanZoomController({ viewport, stage, zoomLabel, zoomInBtn, zoomOutBtn, resetBtn, minScale = 0.25, maxScale = 6 }) {
             const state = { scale: 1, panX: 0, panY: 0, isPanning: false, startX: 0, startY: 0 };
 
             function applyTransform() {
@@ -794,12 +783,15 @@
                 applyTransform();
             }
 
+            // Só dá zoom com scroll se Shift estiver pressionado
             viewport.addEventListener('wheel', (e) => {
+                if (!e.shiftKey) return;
                 e.preventDefault();
                 const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
                 zoomAtPoint(factor, e.clientX, e.clientY);
             }, { passive: false });
 
+            // Só arrasta a visualização se Shift estiver pressionado
             viewport.addEventListener('mousedown', (e) => {
                 if (e.shiftKey && e.button === 0) {
                     e.preventDefault();
@@ -807,7 +799,7 @@
                     state.isPanning = true;
                     state.startX = e.clientX - state.panX;
                     state.startY = e.clientY - state.panY;
-                    viewport.classList.add('pan-active');
+                    viewport.classList.add('shift-zoom-pan-active');
                 }
             }, true);
 
@@ -821,7 +813,7 @@
             window.addEventListener('mouseup', () => {
                 if (state.isPanning) {
                     state.isPanning = false;
-                    viewport.classList.remove('pan-active');
+                    viewport.classList.remove('shift-zoom-pan-active');
                 }
             });
 
@@ -846,7 +838,7 @@
             return { state, reset, applyTransform };
         }
 
-        const previewPanZoom = createPanZoomController({
+        const previewPanZoom = createShiftOnlyPanZoomController({
             viewport: previewViewport,
             stage: previewContainer,
             zoomLabel: document.getElementById('previewZoomLabel'),
@@ -857,7 +849,7 @@
             maxScale: 5
         });
 
-        const cropPanZoom = createPanZoomController({
+        const cropPanZoom = createShiftOnlyPanZoomController({
             viewport: cropAreaWrapper,
             stage: cropTransformStage,
             zoomLabel: document.getElementById('cropZoomLabel'),
@@ -871,30 +863,48 @@
         window.addEventListener('keydown', (e) => {
             if (e.key === 'Shift' && !isShiftDown) {
                 isShiftDown = true;
-                previewViewport.classList.add('pan-ready');
-                cropAreaWrapper.classList.add('pan-ready');
+                previewViewport.classList.add('shift-zoom-pan-ready');
+                cropAreaWrapper.classList.add('shift-zoom-pan-ready');
             }
         });
 
         window.addEventListener('keyup', (e) => {
             if (e.key === 'Shift') {
                 isShiftDown = false;
-                previewViewport.classList.remove('pan-ready');
-                cropAreaWrapper.classList.remove('pan-ready');
+                previewViewport.classList.remove('shift-zoom-pan-ready');
+                cropAreaWrapper.classList.remove('shift-zoom-pan-ready');
             }
         });
 
         window.addEventListener('blur', () => {
             isShiftDown = false;
-            previewViewport.classList.remove('pan-ready', 'pan-active');
-            cropAreaWrapper.classList.remove('pan-ready', 'pan-active');
+            previewViewport.classList.remove('shift-zoom-pan-ready', 'shift-zoom-pan-active');
+            cropAreaWrapper.classList.remove('shift-zoom-pan-ready', 'shift-zoom-pan-active');
         });
         // ==========================================
 
+        function syncFrontBackFromLoadedImages() {
+            if (loadedImages.length > 0) {
+                frontItem = loadedImages[0];
+                frontFileName.textContent = frontItem.name;
+            } else {
+                frontItem = null;
+                frontFileName.textContent = 'Aguardando arquivo anexado';
+            }
+
+            if (loadedImages.length > 1) {
+                backItem = loadedImages[1];
+                backFileName.textContent = backItem.name;
+            } else {
+                backItem = null;
+                backFileName.textContent = loadedImages.length === 1
+                    ? 'Documento com 1 pág. (anexe PDF de 2 págs. para verso)'
+                    : 'Pág 2 do documento ou sem 2ª pág.';
+            }
+        }
+
         function hasAnyArtLoaded() {
-            if (loadedImages.length > 0) return true;
-            if (isCustomSizeActive && isFrontBackActive && (frontItem || backItem)) return true;
-            return false;
+            return loadedImages.length > 0;
         }
 
         function syncPdfButtonsState() {
@@ -911,34 +921,6 @@
         scaleRange.addEventListener('input', (e) => {
             scaleValue.textContent = e.target.value + '%';
             updatePreview();
-        });
-
-        // Controles independentes de Frente e Verso
-        selectFrontFileBtn.addEventListener('click', () => frontFileInput.click());
-        selectBackFileBtn.addEventListener('click', () => backFileInput.click());
-
-        frontFileInput.addEventListener('change', async (e) => {
-            if (!e.target.files.length) return;
-            const parsed = await parseSingleFileToArtItem(e.target.files[0]);
-            if (parsed) {
-                frontItem = parsed;
-                frontFileName.textContent = parsed.name;
-                syncPdfButtonsState();
-                updatePreview();
-            }
-            frontFileInput.value = '';
-        });
-
-        backFileInput.addEventListener('change', async (e) => {
-            if (!e.target.files.length) return;
-            const parsed = await parseSingleFileToArtItem(e.target.files[0]);
-            if (parsed) {
-                backItem = parsed;
-                backFileName.textContent = parsed.name;
-                syncPdfButtonsState();
-                updatePreview();
-            }
-            backFileInput.value = '';
         });
 
         frontScaleInput.addEventListener('input', updatePreview);
@@ -969,7 +951,6 @@
             eyeDropperBtn.style.display = 'none';
         }
 
-        // LÓGICA INTELIGENTE: Ajustar Todos com Auto-Orientação Paisagem / Retrato
         adjustAllFilesBtn.onclick = () => {
             if (isMosaicMode) {
                 mosaicCellsData.forEach(cell => {
@@ -997,8 +978,6 @@
             };
 
             loadedImages.forEach(autoOrientItem);
-            autoOrientItem(frontItem);
-            autoOrientItem(backItem);
             updatePreview();
         };
 
@@ -1029,10 +1008,7 @@
                 toggleFrontBackBtn.classList.remove('theme-btn-secondary');
                 toggleFrontBackBtn.classList.add('bg-[#3b82f6]', 'text-white', 'border-[#3b82f6]');
                 frontBackSlotsPanel.classList.remove('hidden');
-                if (!frontItem && loadedImages.length > 0) {
-                    frontItem = { ...loadedImages[0] };
-                    frontFileName.textContent = frontItem.name;
-                }
+                syncFrontBackFromLoadedImages();
             } else {
                 toggleFrontBackBtn.classList.add('theme-btn-secondary');
                 toggleFrontBackBtn.classList.remove('bg-[#3b82f6]', 'text-white', 'border-[#3b82f6]');
@@ -1056,10 +1032,7 @@
 
         clearAllFilesBtn.onclick = () => {
             loadedImages = [];
-            frontItem = null;
-            backItem = null;
-            frontFileName.textContent = 'Usando 1º arquivo carregado';
-            backFileName.textContent = 'Nenhum arquivo no verso';
+            syncFrontBackFromLoadedImages();
             clearAllFilesBtn.classList.add('hidden');
             previewPanZoom.reset();
             updatePreview();
@@ -1480,7 +1453,6 @@
             });
         }
 
-        // Renderiza páginas de PDF vetor com alta resolução (alvo ~300 DPI com teto seguro)
         async function renderPdfPagesToRecords(file) {
             const records = [];
             const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
@@ -1509,17 +1481,6 @@
             return records;
         }
 
-        async function parseSingleFileToArtItem(file) {
-            if (file.type === 'application/pdf') {
-                const pages = await renderPdfPagesToRecords(file);
-                return pages[0] || null;
-            }
-            if (file.type.startsWith('image/')) {
-                return readImageFile(file, file.name);
-            }
-            return null;
-        }
-
         async function handleFiles(files) {
             for (let file of files) {
                 if (file.type === 'application/pdf') {
@@ -1530,10 +1491,7 @@
                     loadedImages.push(imgRecord);
                 }
             }
-            if (!frontItem && loadedImages.length > 0) {
-                frontItem = { ...loadedImages[0] };
-                frontFileName.textContent = frontItem.name;
-            }
+            syncFrontBackFromLoadedImages();
             if (hasAnyArtLoaded()) clearAllFilesBtn.classList.remove('hidden');
             updatePreview();
             syncPdfButtonsState();
@@ -1601,7 +1559,7 @@
             return 5.0;
         }
 
-        async function renderSheetElement({ layout, scaleFactor, badgeText, showGridBorders, showCropMarks, getCellArtConfig, allowDeleteIndex }) {
+        async function renderSheetElement({ layout, scaleFactor, badgeText, showGridBorders, showCropMarks, getCellArtConfig }) {
             const sheet = document.createElement('div');
             sheet.className = 'sheet-preview relative overflow-hidden mb-8 shrink-0';
             sheet.style.backgroundColor = sheetBgColor.value;
@@ -1721,20 +1679,6 @@
                     };
                 }
 
-                if (typeof allowDeleteIndex === 'number') {
-                    const itemDeleteBtn = document.createElement('button');
-                    itemDeleteBtn.className = 'absolute top-1 left-1 bg-[#ef4444] text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shadow hover:bg-[#dc2626] opacity-0 group-hover:opacity-100 transition z-20 cursor-pointer';
-                    itemDeleteBtn.textContent = '×';
-                    itemDeleteBtn.title = 'Apagar este arquivo';
-                    itemDeleteBtn.onclick = (e) => {
-                        e.stopPropagation();
-                        loadedImages.splice(allowDeleteIndex, 1);
-                        updatePreview();
-                        syncPdfButtonsState();
-                    };
-                    cell.appendChild(itemDeleteBtn);
-                }
-
                 if (editTarget) {
                     const toolbar = document.createElement('div');
                     toolbar.className = 'theme-panel border absolute top-1 right-1 flex flex-wrap rounded shadow-lg overflow-hidden z-20 text-[9px] font-medium max-w-[155px] p-0.5 gap-0.5 justify-end opacity-95';
@@ -1762,6 +1706,53 @@
 
             sheet.appendChild(grid);
             return sheet;
+        }
+
+        // Monta a lista de pranchetas quando Frente/Verso está ativo no Multiplicador:
+        // 1) Frente COM linhas de corte | 2) Frente SEM linhas de corte | 3) Verso
+        function getFrontBackSheetsSpec(layout) {
+            const specs = [];
+            const activeFront = frontItem || loadedImages[0];
+            const fScale = (parseFloat(frontScaleInput.value) || 100) / 100;
+            const bScale = (parseFloat(backScaleInput.value) || 100) / 100;
+
+            if (activeFront) {
+                specs.push({
+                    badgeText: '📄 1. FRENTE (COM LINHAS DE CORTE)',
+                    imgData: activeFront,
+                    scalePct: fScale,
+                    bleedColor: frontBleedColor.value,
+                    showGridBorders: true,
+                    showCropMarks: true,
+                    withPdfCropMarks: true,
+                    editTargetType: 'front'
+                });
+                specs.push({
+                    badgeText: '📄 2. FRENTE (SEM LINHAS)',
+                    imgData: activeFront,
+                    scalePct: fScale,
+                    bleedColor: frontBleedColor.value,
+                    showGridBorders: false,
+                    showCropMarks: false,
+                    withPdfCropMarks: false,
+                    editTargetType: 'front'
+                });
+            }
+
+            if (backItem) {
+                specs.push({
+                    badgeText: '📄 3. VERSO (PÁG 2)',
+                    imgData: backItem,
+                    scalePct: bScale,
+                    bleedColor: backBleedColor.value,
+                    showGridBorders: true,
+                    showCropMarks: true,
+                    withPdfCropMarks: true,
+                    editTargetType: 'back'
+                });
+            }
+
+            return specs;
         }
 
         async function updatePreview() {
@@ -1794,45 +1785,25 @@
 
             if (isMultiplicatorMode && isFrontBackActive) {
                 const neededSheets = Math.ceil(qtyVal / layout.perPage);
-                statsInfo.textContent = `Multiplicador Frente/Verso | ${layout.perPage} por folha | Qtd: ${qtyVal} un. (${neededSheets} par(es))`;
+                const fbSpecs = getFrontBackSheetsSpec(layout);
+                statsInfo.textContent = `Frente/Verso (2 Frentes + 1 Verso) | ${layout.perPage}/folha | Qtd: ${qtyVal} un. (${neededSheets} ciclo(s))`;
 
-                const activeFront = frontItem || loadedImages[0];
-                if (activeFront) {
-                    const fScale = (parseFloat(frontScaleInput.value) || 100) / 100;
-                    const frontSheet = await renderSheetElement({
+                for (let sIdx = 0; sIdx < fbSpecs.length; sIdx++) {
+                    const spec = fbSpecs[sIdx];
+                    const sheet = await renderSheetElement({
                         layout,
                         scaleFactor,
-                        badgeText: '📄 PRANCHETA 1: FRENTE',
-                        showGridBorders: true,
-                        showCropMarks: true,
+                        badgeText: spec.badgeText,
+                        showGridBorders: spec.showGridBorders,
+                        showCropMarks: spec.showCropMarks,
                         getCellArtConfig: (i) => ({
-                            imgData: activeFront,
-                            scalePct: fScale,
-                            bleedColor: frontBleedColor.value,
-                            editTarget: i === 0 ? { type: 'front' } : null
-                        }),
-                        allowDeleteIndex: null
+                            imgData: spec.imgData,
+                            scalePct: spec.scalePct,
+                            bleedColor: spec.bleedColor,
+                            editTarget: i === 0 ? { type: spec.editTargetType } : null
+                        })
                     });
-                    previewContainer.appendChild(frontSheet);
-                }
-
-                if (backItem) {
-                    const bScale = (parseFloat(backScaleInput.value) || 100) / 100;
-                    const backSheet = await renderSheetElement({
-                        layout,
-                        scaleFactor,
-                        badgeText: '📄 PRANCHETA 2: VERSO',
-                        showGridBorders: true,
-                        showCropMarks: true,
-                        getCellArtConfig: (i) => ({
-                            imgData: backItem,
-                            scalePct: bScale,
-                            bleedColor: backBleedColor.value,
-                            editTarget: i === 0 ? { type: 'back' } : null
-                        }),
-                        allowDeleteIndex: null
-                    });
-                    previewContainer.appendChild(backSheet);
+                    previewContainer.appendChild(sheet);
                 }
                 return;
             }
@@ -1871,8 +1842,7 @@
                             bleedColor: bleedBgColor.value,
                             editTarget: (!isMultiplicatorMode || i === 0) ? { type: 'list', index: dataIndex } : null
                         };
-                    },
-                    allowDeleteIndex: !isMultiplicatorMode ? undefined : null
+                    }
                 });
 
                 if (!isMultiplicatorMode) {
@@ -1887,6 +1857,7 @@
                         itemDeleteBtn.onclick = (e) => {
                             e.stopPropagation();
                             loadedImages.splice(dataIndex, 1);
+                            syncFrontBackFromLoadedImages();
                             updatePreview();
                             syncPdfButtonsState();
                         };
@@ -1900,8 +1871,8 @@
 
         function resolveTargetArtRecord(target) {
             if (!target) return null;
-            if (target.type === 'front') return frontItem;
-            if (target.type === 'back') return backItem;
+            if (target.type === 'front') return frontItem || loadedImages[0] || null;
+            if (target.type === 'back') return backItem || null;
             if (target.type === 'list') return loadedImages[target.index] || null;
             return null;
         }
@@ -2096,7 +2067,6 @@
             return canvas;
         }
 
-        // Função unificada de exportação (mantém medidas físicas exatas em mm)
         async function exportPdf({ resMultiplier, jpegQuality, suffix }) {
             if (!hasAnyArtLoaded()) return;
 
@@ -2168,27 +2138,15 @@
                 };
 
                 if (isMultiplicatorMode && isFrontBackActive) {
-                    const pagesToBuild = [];
-                    const activeFront = frontItem || loadedImages[0];
-                    if (activeFront) {
-                        pagesToBuild.push({
-                            imgData: activeFront,
-                            scalePct: (parseFloat(frontScaleInput.value) || 100) / 100,
-                            bleedColor: frontBleedColor.value,
-                            withCropMarks: true
-                        });
-                    }
-                    if (backItem) {
-                        pagesToBuild.push({
-                            imgData: backItem,
-                            scalePct: (parseFloat(backScaleInput.value) || 100) / 100,
-                            bleedColor: backBleedColor.value,
-                            withCropMarks: true
-                        });
-                    }
-
+                    const pagesToBuild = getFrontBackSheetsSpec(layout);
                     for (let idx = 0; idx < pagesToBuild.length; idx++) {
-                        const tbl = await buildGridTableForSide(pagesToBuild[idx]);
+                        const p = pagesToBuild[idx];
+                        const tbl = await buildGridTableForSide({
+                            imgData: p.imgData,
+                            scalePct: p.scalePct,
+                            bleedColor: p.bleedColor,
+                            withCropMarks: p.withPdfCropMarks
+                        });
                         docDefinition.content.push(tbl);
                         if (idx < pagesToBuild.length - 1) {
                             docDefinition.content.push({ text: '', pageBreak: 'after' });
@@ -2274,12 +2232,10 @@
             }
         }
 
-        // Botão 1: Alta Resolução Máxima (~1016 DPI, JPEG 98%)
         generatePdfBtn.addEventListener('click', () => {
             exportPdf({ resMultiplier: 40, jpegQuality: 0.98, suffix: '' });
         });
 
-        // Botão 2: Reduzido Otimizado (300 DPI exatos, JPEG 85%, mesmo tamanho físico em mm)
         generateOptimizedPdfBtn.addEventListener('click', () => {
             exportPdf({ resMultiplier: 11.81, jpegQuality: 0.85, suffix: '_300dpi_leve' });
         });
