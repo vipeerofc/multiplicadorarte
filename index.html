@@ -142,6 +142,12 @@
         .corner-bl { position: absolute; bottom: 0; left: 0; width: 12px; height: 12px; border-bottom: 1px solid #9ca3af; border-left: 1px solid #9ca3af; }
         .corner-br { position: absolute; bottom: 0; right: 0; width: 12px; height: 12px; border-bottom: 1px solid #9ca3af; border-right: 1px solid #9ca3af; }
 
+        /* Cursores para Pan com Shift */
+        .pan-ready { cursor: grab !important; }
+        .pan-ready * { cursor: grab !important; }
+        .pan-active { cursor: grabbing !important; }
+        .pan-active * { cursor: grabbing !important; }
+
         /* Scrollbar adaptável ao tema */
         ::-webkit-scrollbar { width: 8px; height: 8px; }
         ::-webkit-scrollbar-track { background: var(--scroll-track); }
@@ -284,22 +290,32 @@
 
         <!-- Painel de Preview -->
         <div class="theme-panel border p-5 rounded-xl shadow-xl lg:col-span-3 flex flex-col relative min-h-[820px]">
-            <div class="flex justify-between items-center border-b theme-border pb-3 mb-4">
+            <div class="flex flex-wrap justify-between items-center border-b theme-border pb-3 mb-4 gap-2">
                 <h2 class="text-xs uppercase tracking-wider font-bold theme-text-muted">3. Prancheta de Trabalho</h2>
-                <span id="statsInfo" class="theme-subpanel border px-3 py-1 rounded-full text-xs font-medium theme-text-secondary">Nenhum arquivo carregado</span>
+                <div class="flex items-center gap-2">
+                    <div class="theme-subpanel border px-2 py-1 rounded-full flex items-center gap-1.5 text-xs">
+                        <button id="previewZoomOutBtn" title="Diminuir Zoom" class="hover:text-[#3b82f6] font-bold px-1 cursor-pointer">−</button>
+                        <span id="previewZoomLabel" class="font-bold text-[#3b82f6] min-w-[42px] text-center">100%</span>
+                        <button id="previewZoomInBtn" title="Aumentar Zoom" class="hover:text-[#3b82f6] font-bold px-1 cursor-pointer">+</button>
+                        <button id="previewResetViewBtn" title="Centralizar e Resetar Zoom (100%)" class="border-l theme-border pl-1.5 ml-0.5 theme-text-muted hover:text-[#3b82f6] text-[10px] font-semibold cursor-pointer">Resetar</button>
+                    </div>
+                    <span id="statsInfo" class="theme-subpanel border px-3 py-1 rounded-full text-xs font-medium theme-text-secondary">Nenhum arquivo carregado</span>
+                </div>
             </div>
 
             <p id="cursorTip" class="text-xs theme-text-secondary mb-3 theme-subpanel p-2.5 rounded-lg border">
-                💡 <strong class="text-[#3b82f6]">Dica:</strong> O botão <strong>"Ajustar Todos"</strong> detecta se a foto é paisagem ou retrato e a orienta automaticamente para encaixar perfeitamente na grade!
+                💡 <strong class="text-[#3b82f6]">Dica:</strong> Use a <strong>rodinha do mouse</strong> para dar zoom onde o cursor aponta e segure <strong>Shift + Clique e Arraste</strong> para mover a prancheta livremente!
             </p>
 
-            <!-- Área de Preview limpa (sem pontinhos) -->
-            <div id="previewContainer" class="flex-grow theme-workspace border rounded-xl p-8 flex flex-col items-center justify-start overflow-auto gap-8 relative select-none">
-                <div class="text-center theme-text-muted my-auto">
-                    <svg class="mx-auto h-16 w-16 opacity-50 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2.000 2.000 0 012.828 0L16 16m-2-2l1.586-1.586a2.000 2.000 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-                    </svg>
-                    <p class="text-sm">Envie as artes no topo do painel esquerdo para visualizar as páginas.</p>
+            <!-- Área de Preview com Zoom e Pan (Shift + Arrastar) -->
+            <div id="previewViewport" class="flex-grow theme-workspace border rounded-xl overflow-hidden relative select-none min-h-[680px]">
+                <div id="previewCanvas" class="w-full min-h-full p-8 flex flex-col items-center justify-start gap-8 origin-top-left will-change-transform">
+                    <div class="text-center theme-text-muted my-auto pt-32">
+                        <svg class="mx-auto h-16 w-16 opacity-50 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2.000 2.000 0 012.828 0L16 16m-2-2l1.586-1.586a2.000 2.000 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                        </svg>
+                        <p class="text-sm">Envie as artes no topo do painel esquerdo para visualizar as páginas.</p>
+                    </div>
                 </div>
             </div>
         </div>
@@ -308,18 +324,29 @@
 
     <!-- Modal de Corte (Tesoura) -->
     <div id="cropModal" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center p-4">
-        <div class="theme-panel border theme-text-main rounded-2xl shadow-2xl max-w-xl w-full p-6 flex flex-col space-y-4">
+        <div class="theme-panel border theme-text-main rounded-2xl shadow-2xl max-w-2xl w-full p-6 flex flex-col space-y-4">
             <div class="flex justify-between items-center border-b theme-border pb-3">
-                <h3 class="text-base font-bold theme-text-main">✂️ Recorte Interativo (Estilo Tesoura)</h3>
+                <div class="flex items-center gap-3">
+                    <h3 class="text-base font-bold theme-text-main">✂️ Recorte Interativo (Estilo Tesoura)</h3>
+                    <div class="theme-subpanel border px-2 py-0.5 rounded-full flex items-center gap-1.5 text-xs">
+                        <button id="cropZoomOutBtn" title="Diminuir Zoom" class="hover:text-[#3b82f6] font-bold px-1 cursor-pointer">−</button>
+                        <span id="cropZoomLabel" class="font-bold text-[#3b82f6] min-w-[40px] text-center">100%</span>
+                        <button id="cropZoomInBtn" title="Aumentar Zoom" class="hover:text-[#3b82f6] font-bold px-1 cursor-pointer">+</button>
+                        <button id="cropResetViewBtn" title="Resetar Zoom e Posição" class="border-l theme-border pl-1.5 ml-0.5 theme-text-muted hover:text-[#3b82f6] text-[10px] font-semibold cursor-pointer">Resetar</button>
+                    </div>
+                </div>
                 <button id="closeModalBtn" class="theme-text-muted hover:opacity-75 font-bold text-xl">&times;</button>
             </div>
-            <div id="cropAreaWrapper" class="relative w-full h-[380px] theme-workspace border rounded-lg overflow-hidden flex items-center justify-center select-none">
-                <img id="cropModalImg" class="absolute max-h-full max-w-full object-contain pointer-events-none" src="" alt="Recorte">
-                <div id="cropBox" class="absolute border-2 border-[#3b82f6] bg-[#3b82f6]/15 cursor-move" style="left: 50px; top: 50px; width: 200px; height: 250px;">
-                    <div class="crop-handle -top-1.5 -left-1.5 cursor-nwse-resize" data-handle="tl"></div>
-                    <div class="crop-handle -top-1.5 -right-1.5 cursor-nesw-resize" data-handle="tr"></div>
-                    <div class="crop-handle -bottom-1.5 -left-1.5 cursor-nesw-resize" data-handle="bl"></div>
-                    <div class="crop-handle -bottom-1.5 -right-1.5 cursor-nesw-resize" data-handle="br"></div>
+            <p class="text-[11px] theme-text-muted -mt-2">Scroll do mouse dá zoom no cursor • Segure <strong>Shift + Arraste</strong> para mover a imagem</p>
+            <div id="cropAreaWrapper" class="relative w-full h-[420px] theme-workspace border rounded-lg overflow-hidden select-none">
+                <div id="cropTransformStage" class="w-full h-full relative flex items-center justify-center origin-top-left will-change-transform">
+                    <img id="cropModalImg" class="max-h-full max-w-full object-contain pointer-events-none" src="" alt="Recorte">
+                    <div id="cropBox" class="absolute border-2 border-[#3b82f6] bg-[#3b82f6]/15 cursor-move" style="left: 50px; top: 50px; width: 200px; height: 250px;">
+                        <div class="crop-handle -top-1.5 -left-1.5 cursor-nwse-resize" data-handle="tl"></div>
+                        <div class="crop-handle -top-1.5 -right-1.5 cursor-nesw-resize" data-handle="tr"></div>
+                        <div class="crop-handle -bottom-1.5 -left-1.5 cursor-nesw-resize" data-handle="bl"></div>
+                        <div class="crop-handle -bottom-1.5 -right-1.5 cursor-nesw-resize" data-handle="br"></div>
+                    </div>
                 </div>
             </div>
             <div class="flex justify-end space-x-3 pt-2 border-t theme-border">
@@ -385,7 +412,8 @@
         const adjustAllFilesBtn = document.getElementById('adjustAllFilesBtn');
         const paperSizeSelect = document.getElementById('paperSize');
         const photoSizeSelect = document.getElementById('photoSize');
-        const previewContainer = document.getElementById('previewContainer');
+        const previewViewport = document.getElementById('previewViewport');
+        const previewContainer = document.getElementById('previewCanvas');
         const generatePdfBtn = document.getElementById('generatePdfBtn');
         const generateOptimizedPdfBtn = document.getElementById('generateOptimizedPdfBtn');
         const statsInfo = document.getElementById('statsInfo');
@@ -413,11 +441,149 @@
         const cropModalImg = document.getElementById('cropModalImg');
         const cropBox = document.getElementById('cropBox');
         const cropAreaWrapper = document.getElementById('cropAreaWrapper');
+        const cropTransformStage = document.getElementById('cropTransformStage');
 
         let cropData = { x: 0, y: 0, w: 200, h: 250 };
         let isCropping = false;
         let activeHandle = null;
         let startMouseX, startMouseY, startBoxX, startBoxY, startBoxW, startBoxH;
+
+        // ==========================================
+        // SISTEMA DE ZOOM E PAN (SHIFT + ARRASTAR)
+        // ==========================================
+        let isShiftDown = false;
+
+        function createPanZoomController({ viewport, stage, zoomLabel, zoomInBtn, zoomOutBtn, resetBtn, minScale = 0.2, maxScale = 6 }) {
+            const state = { scale: 1, panX: 0, panY: 0, isPanning: false, startX: 0, startY: 0 };
+
+            function applyTransform() {
+                stage.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.scale})`;
+                if (zoomLabel) zoomLabel.textContent = `${Math.round(state.scale * 100)}%`;
+            }
+
+            function zoomAtPoint(factor, clientX, clientY) {
+                const rect = viewport.getBoundingClientRect();
+                const mouseX = clientX - rect.left;
+                const mouseY = clientY - rect.top;
+
+                const newScale = Math.min(maxScale, Math.max(minScale, state.scale * factor));
+                if (newScale === state.scale) return;
+
+                // Mantém o ponto exatamente sob o cursor durante o zoom
+                const worldX = (mouseX - state.panX) / state.scale;
+                const worldY = (mouseY - state.panY) / state.scale;
+
+                state.scale = newScale;
+                state.panX = mouseX - worldX * state.scale;
+                state.panY = mouseY - worldY * state.scale;
+                applyTransform();
+            }
+
+            function reset() {
+                state.scale = 1;
+                state.panX = 0;
+                state.panY = 0;
+                applyTransform();
+            }
+
+            viewport.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+                zoomAtPoint(factor, e.clientX, e.clientY);
+            }, { passive: false });
+
+            // Captura no fase de capture para interceptar Shift+Clique antes de qualquer célula ou alça
+            viewport.addEventListener('mousedown', (e) => {
+                if (e.shiftKey && e.button === 0) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    state.isPanning = true;
+                    state.startX = e.clientX - state.panX;
+                    state.startY = e.clientY - state.panY;
+                    viewport.classList.add('pan-active');
+                }
+            }, true);
+
+            window.addEventListener('mousemove', (e) => {
+                if (!state.isPanning) return;
+                state.panX = e.clientX - state.startX;
+                state.panY = e.clientY - state.startY;
+                applyTransform();
+            });
+
+            window.addEventListener('mouseup', () => {
+                if (state.isPanning) {
+                    state.isPanning = false;
+                    viewport.classList.remove('pan-active');
+                }
+            });
+
+            if (zoomInBtn) {
+                zoomInBtn.addEventListener('click', () => {
+                    const rect = viewport.getBoundingClientRect();
+                    zoomAtPoint(1.2, rect.left + rect.width / 2, rect.top + rect.height / 2);
+                });
+            }
+
+            if (zoomOutBtn) {
+                zoomOutBtn.addEventListener('click', () => {
+                    const rect = viewport.getBoundingClientRect();
+                    zoomAtPoint(1 / 1.2, rect.left + rect.width / 2, rect.top + rect.height / 2);
+                });
+            }
+
+            if (resetBtn) {
+                resetBtn.addEventListener('click', reset);
+            }
+
+            return { state, reset, applyTransform };
+        }
+
+        const previewPanZoom = createPanZoomController({
+            viewport: previewViewport,
+            stage: previewContainer,
+            zoomLabel: document.getElementById('previewZoomLabel'),
+            zoomInBtn: document.getElementById('previewZoomInBtn'),
+            zoomOutBtn: document.getElementById('previewZoomOutBtn'),
+            resetBtn: document.getElementById('previewResetViewBtn'),
+            minScale: 0.25,
+            maxScale: 5
+        });
+
+        const cropPanZoom = createPanZoomController({
+            viewport: cropAreaWrapper,
+            stage: cropTransformStage,
+            zoomLabel: document.getElementById('cropZoomLabel'),
+            zoomInBtn: document.getElementById('cropZoomInBtn'),
+            zoomOutBtn: document.getElementById('cropZoomOutBtn'),
+            resetBtn: document.getElementById('cropResetViewBtn'),
+            minScale: 0.5,
+            maxScale: 8
+        });
+
+        // Visual de cursor "mãozinha" ao segurar Shift
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Shift' && !isShiftDown) {
+                isShiftDown = true;
+                previewViewport.classList.add('pan-ready');
+                cropAreaWrapper.classList.add('pan-ready');
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'Shift') {
+                isShiftDown = false;
+                previewViewport.classList.remove('pan-ready');
+                cropAreaWrapper.classList.remove('pan-ready');
+            }
+        });
+
+        window.addEventListener('blur', () => {
+            isShiftDown = false;
+            previewViewport.classList.remove('pan-ready', 'pan-active');
+            cropAreaWrapper.classList.remove('pan-ready', 'pan-active');
+        });
+        // ==========================================
 
         function setPdfButtonsDisabled(disabled) {
             generatePdfBtn.disabled = disabled;
@@ -498,6 +664,7 @@
         clearAllFilesBtn.onclick = () => {
             loadedImages = [];
             clearAllFilesBtn.classList.add('hidden');
+            previewPanZoom.reset();
             updatePreview();
             setPdfButtonsDisabled(true);
         };
@@ -625,7 +792,7 @@
         async function updatePreview() {
             if (loadedImages.length === 0) {
                 previewContainer.innerHTML = `
-                    <div class="text-center theme-text-muted my-auto">
+                    <div class="text-center theme-text-muted my-auto pt-32">
                         <svg class="mx-auto h-16 w-16 opacity-50 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2.000 2.000 0 012.828 0L16 16m-2-2l1.586-1.586a2.000 2.000 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
                         </svg>
@@ -656,7 +823,7 @@
 
             for (let viewIndex = 0; viewIndex < totalViews; viewIndex++) {
                 const sheet = document.createElement('div');
-                sheet.className = 'sheet-preview relative overflow-hidden mb-8';
+                sheet.className = 'sheet-preview relative overflow-hidden mb-8 shrink-0';
                 sheet.style.backgroundColor = sheetBgColor.value;
                 sheet.style.width = `${layout.paper.width * scaleFactor}px`;
                 sheet.style.height = `${layout.paper.height * scaleFactor}px`;
@@ -753,15 +920,17 @@
 
                     if (imgData.mode === 'real') {
                         cell.onmousedown = (e) => {
+                            if (e.shiftKey) return; // Shift reserva o clique para mover a prancheta
                             e.stopPropagation();
                             const startX = e.clientX;
                             const startY = e.clientY;
                             const origX = imgData.offsetX || 0;
                             const origY = imgData.offsetY || 0;
+                            const currentZoom = previewPanZoom.state.scale;
 
                             function onMouseMove(ev) {
-                                imgData.offsetX = origX + (ev.clientX - startX);
-                                imgData.offsetY = origY + (ev.clientY - startY);
+                                imgData.offsetX = origX + ((ev.clientX - startX) / currentZoom);
+                                imgData.offsetY = origY + ((ev.clientY - startY) / currentZoom);
                                 updatePreview();
                             }
 
@@ -821,8 +990,11 @@
         function openCropModal(index) {
             editingIndex = index;
             const imgData = loadedImages[index];
+            cropPanZoom.reset();
             cropModalImg.src = imgData.originalSrc; 
-            cropModalImg.onload = () => {
+            cropModal.classList.remove('hidden');
+
+            const positionInitialCropBox = () => {
                 const wrapperW = cropAreaWrapper.clientWidth;
                 const wrapperH = cropAreaWrapper.clientHeight;
                 const dispW = cropModalImg.clientWidth;
@@ -837,11 +1009,17 @@
                 cropBox.style.top = `${cropData.y}px`;
                 cropBox.style.width = `${cropData.w}px`;
                 cropBox.style.height = `${cropData.h}px`;
-                cropModal.classList.remove('hidden');
             };
+
+            if (cropModalImg.complete && cropModalImg.clientWidth > 0) {
+                positionInitialCropBox();
+            } else {
+                cropModalImg.onload = positionInitialCropBox;
+            }
         }
 
         cropBox.addEventListener('mousedown', (e) => {
+            if (e.shiftKey) return; // Shift reserva o clique para mover a visualização da tesoura
             activeHandle = e.target.classList.contains('crop-handle') ? e.target.getAttribute('data-handle') : 'move';
             startMouseX = e.clientX; startMouseY = e.clientY;
             startBoxX = cropData.x; startBoxY = cropData.y;
@@ -852,8 +1030,9 @@
 
         window.addEventListener('mousemove', (e) => {
             if (!isCropping) return;
-            const dx = e.clientX - startMouseX;
-            const dy = e.clientY - startMouseY;
+            const currentZoom = cropPanZoom.state.scale;
+            const dx = (e.clientX - startMouseX) / currentZoom;
+            const dy = (e.clientY - startMouseY) / currentZoom;
             const wrapperW = cropAreaWrapper.clientWidth;
             const wrapperH = cropAreaWrapper.clientHeight;
 
@@ -861,25 +1040,25 @@
                 cropData.x = Math.max(0, Math.min(wrapperW - cropData.w, startBoxX + dx));
                 cropData.y = Math.max(0, Math.min(wrapperH - cropData.h, startBoxY + dy));
             } else if (activeHandle === 'br') {
-                cropData.w = Math.max(50, Math.min(wrapperW - cropData.x, startBoxW + dx));
-                cropData.h = Math.max(50, Math.min(wrapperH - cropData.y, startBoxH + dy));
+                cropData.w = Math.max(30, Math.min(wrapperW - cropData.x, startBoxW + dx));
+                cropData.h = Math.max(30, Math.min(wrapperH - cropData.y, startBoxH + dy));
             } else if (activeHandle === 'bl') {
-                const newW = Math.max(50, startBoxW - dx);
+                const newW = Math.max(30, startBoxW - dx);
                 if (startBoxX + dx >= 0) {
                     cropData.x = startBoxX + dx;
                     cropData.w = newW;
                 }
-                cropData.h = Math.max(50, Math.min(wrapperH - cropData.y, startBoxH + dy));
+                cropData.h = Math.max(30, Math.min(wrapperH - cropData.y, startBoxH + dy));
             } else if (activeHandle === 'tr') {
-                cropData.w = Math.max(50, Math.min(wrapperW - cropData.x, startBoxW + dx));
-                const newH = Math.max(50, startBoxH - dy);
+                cropData.w = Math.max(30, Math.min(wrapperW - cropData.x, startBoxW + dx));
+                const newH = Math.max(30, startBoxH - dy);
                 if (startBoxY + dy >= 0) {
                     cropData.y = startBoxY + dy;
                     cropData.h = newH;
                 }
             } else if (activeHandle === 'tl') {
-                const newW = Math.max(50, startBoxW - dx);
-                const newH = Math.max(50, startBoxH - dy);
+                const newW = Math.max(30, startBoxW - dx);
+                const newH = Math.max(30, startBoxH - dy);
                 if (startBoxX + dx >= 0) {
                     cropData.x = startBoxX + dx;
                     cropData.w = newW;
@@ -903,8 +1082,9 @@
         confirmCropBtn.onclick = () => {
             if (editingIndex !== null) {
                 const imgData = loadedImages[editingIndex];
-                const displayedW = cropModalImg.clientWidth;
-                const displayedH = cropModalImg.clientHeight;
+                // Usa offsetWidth/offsetHeight para ignorar o scale visual do zoom e manter a proporção exata
+                const displayedW = cropModalImg.offsetWidth;
+                const displayedH = cropModalImg.offsetHeight;
                 const ratio = imgData.naturalW / displayedW;
 
                 const imgLeftOffset = (cropAreaWrapper.clientWidth - displayedW) / 2;
