@@ -2221,19 +2221,30 @@
                     });
 
                     const cacheKey = `${imgData.name}_${imgData.pdfPageIndex}`;
-                    let embeddedPage = embeddedCache.get(cacheKey);
-                    if (!embeddedPage) {
+                    let cached = embeddedCache.get(cacheKey);
+                    if (!cached) {
                         const srcDoc = await PDFLib.PDFDocument.load(imgData.pdfBytes);
                         const [copied] = await outPdf.copyPages(srcDoc, [imgData.pdfPageIndex]);
-                        embeddedPage = await outPdf.embedPage(copied);
-                        embeddedCache.set(cacheKey, embeddedPage);
+                        const box = copied.getCropBox() || copied.getMediaBox();
+                        const embeddedPage = await outPdf.embedPage(copied, {
+                            left: box.x,
+                            bottom: box.y,
+                            right: box.x + box.width,
+                            top: box.y + box.height
+                        });
+                        cached = {
+                            embeddedPage,
+                            width: box.width,
+                            height: box.height
+                        };
+                        embeddedCache.set(cacheKey, cached);
                     }
+
+                    const { embeddedPage, width: rawW, height: rawH } = cached;
 
                     const innerW = cellWpt * cellCfg.scalePct;
                     const innerH = cellHpt * cellCfg.scalePct;
 
-                    const rawW = embeddedPage.width;
-                    const rawH = embeddedPage.height;
                     const rotated = Boolean(imgData.isRotated);
                     const effW = rotated ? rawH : rawW;
                     const effH = rotated ? rawW : rawH;
@@ -2267,24 +2278,28 @@
 
                     const flipX = Boolean(imgData.flipped);
                     if (!rotated) {
-                        const xPos = flipX ? centerX + drawW / 2 : centerX - drawW / 2;
-                        const yPos = centerY - drawH / 2;
+                        const sx = (flipX ? -1 : 1) * (drawW / rawW);
+                        const sy = drawH / rawH;
+                        const xPos = flipX ? centerX + (drawW / 2) : centerX - (drawW / 2);
+                        const yPos = centerY - (drawH / 2);
                         page.drawPage(embeddedPage, {
                             x: xPos,
                             y: yPos,
-                            xScale: (flipX ? -1 : 1) * (drawW / rawW),
-                            yScale: drawH / rawH
+                            xScale: sx,
+                            yScale: sy
                         });
                     } else {
-                        // Rotação 90° horária no sentido visual da prancheta
-                        const xPos = centerX + drawH / 2;
-                        const yPos = centerY - drawW / 2;
+                        // Rotação 90° horária alinhada ao centro da célula no sistema de coordenadas PDF
+                        const sx = (flipX ? -1 : 1) * (drawH / rawW);
+                        const sy = drawW / rawH;
+                        const xPos = centerX - (drawW / 2);
+                        const yPos = flipX ? centerY - (drawH / 2) : centerY + (drawH / 2);
                         page.drawPage(embeddedPage, {
                             x: xPos,
                             y: yPos,
-                            xScale: (flipX ? -1 : 1) * (drawH / rawW),
-                            yScale: drawW / rawH,
-                            rotate: PDFLib.degrees(90)
+                            xScale: sx,
+                            yScale: sy,
+                            rotate: PDFLib.degrees(-90)
                         });
                     }
 
