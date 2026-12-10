@@ -244,6 +244,7 @@
                 <div class="border-t theme-border pt-3">
                     <label class="block text-xs font-medium theme-text-secondary mb-1.5">Tamanho do Papel</label>
                     <select id="paperSize" class="theme-input w-full border rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-[#3b82f6] focus:outline-none">
+                        <option value="A5">A5 (210 x 148 mm)</option>
                         <option value="A4">A4 (210 x 297 mm)</option>
                         <option value="A3">A3 (297 x 420 mm)</option>
                         <option value="SuperA3">Super A3 (329 x 483 mm)</option>
@@ -579,6 +580,7 @@
         });
 
         const papers = {
+            A4: { width: 210, height: 148, name: 'A5' },
             A4: { width: 210, height: 297, name: 'A4' },
             A3: { width: 297, height: 420, name: 'A3' },
             SuperA3: { width: 329, height: 483, name: 'SuperA3' }
