@@ -264,8 +264,8 @@
                 </div>
 
                 <!-- Tamanho da Foto Final -->
-                <div>
-                    <label class="block text-xs font-medium theme-text-secondary mb-1.5">Tamanho da Foto Padrão</label>
+                <div class="space-y-2">
+                    <label class="block text-xs font-medium theme-text-secondary mb-1">Tamanho da Foto Padrão</label>
                     <select id="photoSize" class="theme-input w-full border rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-[#3b82f6] focus:outline-none disabled:opacity-50">
                         <option value="9x13">9 x 13 cm</option>
                         <option value="10x14">10 x 14 cm</option>
@@ -275,7 +275,35 @@
                         <option value="20x25">20 x 25 cm</option>
                         <option value="20x30">20 x 30 cm</option>
                         <option value="30x40">30 x 40 cm</option>
+                        <option value="custom">📐 Tamanho Personalizado (Todos iguais)</option>
+                        <option value="multi">🧩 Vários Tamanhos (Por arquivo + Qtd)</option>
                     </select>
+
+                    <!-- Painel: Tamanho Personalizado (para todos os arquivos) -->
+                    <div id="inlineCustomSizePanel" class="hidden theme-subpanel p-3 rounded-xl border space-y-2">
+                        <p class="text-[11px] font-semibold text-[#3b82f6]">Medida aplicada para todos os arquivos</p>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] theme-text-muted mb-1">Largura (cm)</label>
+                                <input type="number" id="inlineCustomW" step="0.1" min="0.5" value="10" class="theme-input w-full border rounded-lg p-2 text-xs focus:ring-2 focus:ring-[#3b82f6] focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] theme-text-muted mb-1">Altura (cm)</label>
+                                <input type="number" id="inlineCustomH" step="0.1" min="0.5" value="15" class="theme-input w-full border rounded-lg p-2 text-xs focus:ring-2 focus:ring-[#3b82f6] focus:outline-none">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Painel: Vários Tamanhos (medida e quantidade por arquivo) -->
+                    <div id="multiSizePanel" class="hidden theme-subpanel p-3 rounded-xl border space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <p class="text-[11px] font-semibold text-[#10b981]">Medida & Qtd por arquivo</p>
+                            <span class="text-[10px] theme-text-muted">Auto-encaixe</span>
+                        </div>
+                        <div id="multiSizeList" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+                            <p class="text-[11px] theme-text-muted italic">Anexe um ou mais arquivos acima para definir medida e quantidade de cada.</p>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Botão de Tamanho Personalizado / Multiplicador + Frente/Verso -->
@@ -540,7 +568,7 @@
                         <div class="crop-handle -top-1.5 -left-1.5 cursor-nwse-resize" data-handle="tl"></div>
                         <div class="crop-handle -top-1.5 -right-1.5 cursor-nesw-resize" data-handle="tr"></div>
                         <div class="crop-handle -bottom-1.5 -left-1.5 cursor-nesw-resize" data-handle="bl"></div>
-                        <div class="crop-handle -bottom-1.5 -right-1.5 cursor-nesw-resize" data-handle="br"></div>
+                        <div class="crop-handle -bottom-1.5 -right-1.5 cursor-nwse-resize" data-handle="br"></div>
                     </div>
                 </div>
             </div>
@@ -627,6 +655,12 @@
 
         const paperSizeSelect = document.getElementById('paperSize');
         const photoSizeSelect = document.getElementById('photoSize');
+        const inlineCustomSizePanel = document.getElementById('inlineCustomSizePanel');
+        const inlineCustomW = document.getElementById('inlineCustomW');
+        const inlineCustomH = document.getElementById('inlineCustomH');
+        const multiSizePanel = document.getElementById('multiSizePanel');
+        const multiSizeList = document.getElementById('multiSizeList');
+
         const previewViewport = document.getElementById('previewViewport');
         const previewContainer = document.getElementById('previewCanvas');
         const generatePdfBtn = document.getElementById('generatePdfBtn');
@@ -699,6 +733,190 @@
         let isCropping = false;
         let activeHandle = null;
         let startMouseX, startMouseY, startBoxX, startBoxY, startBoxW, startBoxH;
+
+        function isMultiSizeMode() {
+            return !isCustomSizeActive && photoSizeSelect.value === 'multi';
+        }
+
+        function syncPhotoSizeModeUI() {
+            const val = photoSizeSelect.value;
+            inlineCustomSizePanel.classList.toggle('hidden', val !== 'custom' || isCustomSizeActive);
+            multiSizePanel.classList.toggle('hidden', val !== 'multi' || isCustomSizeActive);
+            if (val === 'multi') {
+                renderMultiSizeControls();
+            }
+        }
+
+        function renderMultiSizeControls() {
+            if (loadedImages.length === 0) {
+                multiSizeList.innerHTML = `<p class="text-[11px] theme-text-muted italic">Anexe um ou mais arquivos acima para definir medida e quantidade de cada.</p>`;
+                return;
+            }
+            multiSizeList.innerHTML = '';
+            loadedImages.forEach((item, idx) => {
+                if (!item.multiW) item.multiW = 10;
+                if (!item.multiH) item.multiH = 15;
+                if (!item.multiQty) item.multiQty = 1;
+
+                const row = document.createElement('div');
+                row.className = 'theme-panel border rounded-lg p-2 space-y-1.5';
+                row.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-semibold theme-text-main truncate" title="${item.name}">${idx + 1}. ${item.name}</span>
+                        <button type="button" data-del-idx="${idx}" class="text-[10px] text-red-500 hover:text-red-400 font-bold cursor-pointer shrink-0">✕</button>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <div>
+                            <label class="block text-[9px] theme-text-muted">Larg (cm)</label>
+                            <input type="number" step="0.1" min="0.5" value="${item.multiW}" data-field="multiW" data-idx="${idx}" class="theme-input w-full border rounded px-1.5 py-1 text-[11px]">
+                        </div>
+                        <div>
+                            <label class="block text-[9px] theme-text-muted">Alt (cm)</label>
+                            <input type="number" step="0.1" min="0.5" value="${item.multiH}" data-field="multiH" data-idx="${idx}" class="theme-input w-full border rounded px-1.5 py-1 text-[11px]">
+                        </div>
+                        <div>
+                            <label class="block text-[9px] theme-text-muted">Qtd</label>
+                            <input type="number" step="1" min="1" value="${item.multiQty}" data-field="multiQty" data-idx="${idx}" class="theme-input w-full border rounded px-1.5 py-1 text-[11px]">
+                        </div>
+                    </div>
+                `;
+                multiSizeList.appendChild(row);
+            });
+
+            multiSizeList.querySelectorAll('input').forEach(inp => {
+                inp.addEventListener('input', (e) => {
+                    const idx = parseInt(e.target.dataset.idx);
+                    const field = e.target.dataset.field;
+                    const val = field === 'multiQty' ? Math.max(1, parseInt(e.target.value) || 1) : Math.max(0.5, parseFloat(e.target.value) || 1);
+                    if (loadedImages[idx]) {
+                        loadedImages[idx][field] = val;
+                        updatePreview();
+                    }
+                });
+            });
+
+            multiSizeList.querySelectorAll('button[data-del-idx]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const idx = parseInt(e.target.dataset.delIdx);
+                    loadedImages.splice(idx, 1);
+                    syncFrontBackFromLoadedImages();
+                    renderMultiSizeControls();
+                    updatePreview();
+                    syncPdfButtonsState();
+                });
+            });
+        }
+
+        // Algoritmo Shelf Packing com auto-rotação para aproveitar ao máximo a folha
+        function packMultiSizePages() {
+            const paper = papers[paperSizeSelect.value];
+            const margin = 5; // 5mm de margem de segurança
+            const usableW = paper.width - (margin * 2);
+            const usableH = paper.height - (margin * 2);
+
+            const expanded = [];
+            loadedImages.forEach((imgData, fileIndex) => {
+                const wMm = Math.max(5, (parseFloat(imgData.multiW) || 10) * 10);
+                const hMm = Math.max(5, (parseFloat(imgData.multiH) || 15) * 10);
+                const qty = Math.max(1, parseInt(imgData.multiQty) || 1);
+                for (let q = 0; q < qty; q++) {
+                    expanded.push({
+                        imgData,
+                        fileIndex,
+                        w: Math.min(wMm, usableW),
+                        h: Math.min(hMm, usableH),
+                        area: wMm * hMm
+                    });
+                }
+            });
+
+            // Ordena pelos maiores (altura decrescente) para empacotamento mais compacto
+            expanded.sort((a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h) || b.area - a.area);
+
+            const pages = [];
+            const startPage = () => ({ x: margin, y: margin, shelfH: 0, items: [] });
+
+            for (const piece of expanded) {
+                let placed = false;
+
+                // Tenta encaixar em páginas já existentes primeiro (para jogar tudo em 1 folha se couber)
+                for (const p of pages) {
+                    const orientations = [
+                        { w: piece.w, h: piece.h, autoRotated: false },
+                        { w: piece.h, h: piece.w, autoRotated: true }
+                    ];
+
+                    // Tenta encaixar na prateleira atual
+                    for (const o of orientations) {
+                        if (p.x + o.w <= paper.width - margin + 0.01 && p.y + o.h <= paper.height - margin + 0.01) {
+                            p.items.push({
+                                imgData: piece.imgData,
+                                fileIndex: piece.fileIndex,
+                                x: p.x,
+                                y: p.y,
+                                w: o.w,
+                                h: o.h,
+                                autoRotated: o.autoRotated
+                            });
+                            p.x += o.w;
+                            p.shelfH = Math.max(p.shelfH, o.h);
+                            placed = true;
+                            break;
+                        }
+                    }
+                    if (placed) break;
+
+                    // Tenta abrir uma nova prateleira na mesma página
+                    const nextY = p.y + p.shelfH;
+                    for (const o of orientations) {
+                        if (margin + o.w <= paper.width - margin + 0.01 && nextY + o.h <= paper.height - margin + 0.01) {
+                            p.y = nextY;
+                            p.x = margin;
+                            p.shelfH = o.h;
+                            p.items.push({
+                                imgData: piece.imgData,
+                                fileIndex: piece.fileIndex,
+                                x: p.x,
+                                y: p.y,
+                                w: o.w,
+                                h: o.h,
+                                autoRotated: o.autoRotated
+                            });
+                            p.x += o.w;
+                            placed = true;
+                            break;
+                        }
+                    }
+                    if (placed) break;
+                }
+
+                if (!placed) {
+                    const newPage = startPage();
+                    let w = piece.w;
+                    let h = piece.h;
+                    let autoRotated = false;
+                    if (w > usableW && h <= usableW && w <= usableH) {
+                        w = piece.h;
+                        h = piece.w;
+                        autoRotated = true;
+                    }
+                    newPage.items.push({
+                        imgData: piece.imgData,
+                        fileIndex: piece.fileIndex,
+                        x: newPage.x,
+                        y: newPage.y,
+                        w,
+                        h,
+                        autoRotated
+                    });
+                    newPage.x += w;
+                    newPage.shelfH = h;
+                    pages.push(newPage);
+                }
+            }
+
+            return { paper, pages, totalPieces: expanded.length };
+        }
 
         function setMosaicMode(enabled) {
             isMosaicMode = enabled;
@@ -996,6 +1214,20 @@
                 return;
             }
 
+            if (isMultiSizeMode()) {
+                loadedImages.forEach(imgData => {
+                    if (!imgData) return;
+                    imgData.mode = 'fit';
+                    imgData.offsetX = 0;
+                    imgData.offsetY = 0;
+                    const targetIsLandscape = (imgData.multiW || 10) > (imgData.multiH || 15);
+                    const isImgLandscape = imgData.naturalW > imgData.naturalH;
+                    imgData.isRotated = isImgLandscape !== targetIsLandscape;
+                });
+                updatePreview();
+                return;
+            }
+
             const pSize = getBasePhotoSize();
             const targetIsLandscape = pSize.width > pSize.height;
 
@@ -1023,6 +1255,7 @@
                 customBtnText.textContent = 'Multiplicador';
                 photoSizeSelect.disabled = false;
             }
+            syncPhotoSizeModeUI();
             syncPdfButtonsState();
             updatePreview();
         });
@@ -1033,6 +1266,7 @@
                 customSizePanel.classList.remove('hidden');
                 customBtnText.textContent = 'Desativar Multiplicador';
                 photoSizeSelect.disabled = true;
+                syncPhotoSizeModeUI();
             }
             isFrontBackActive = !isFrontBackActive;
             if (isFrontBackActive) {
@@ -1054,6 +1288,7 @@
         });
 
         [customWidth, customHeight, customQty].forEach(el => el.addEventListener('input', updatePreview));
+        [inlineCustomW, inlineCustomH].forEach(el => el.addEventListener('input', updatePreview));
 
         dropZone.onclick = () => imageInput.click();
         dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.style.borderColor = '#3b82f6'; });
@@ -1069,6 +1304,7 @@
             loadedImages = [];
             syncFrontBackFromLoadedImages();
             clearAllFilesBtn.classList.add('hidden');
+            if (isMultiSizeMode()) renderMultiSizeControls();
             previewPanZoom.reset();
             updatePreview();
             syncPdfButtonsState();
@@ -1477,7 +1713,10 @@
                 isRotated: false,
                 flipped: false,
                 offsetX: 0,
-                offsetY: 0
+                offsetY: 0,
+                multiW: 10,
+                multiH: 15,
+                multiQty: 1
             };
         }
 
@@ -1551,19 +1790,29 @@
                 }
             }
             syncFrontBackFromLoadedImages();
+            if (isMultiSizeMode()) renderMultiSizeControls();
             if (hasAnyArtLoaded()) clearAllFilesBtn.classList.remove('hidden');
             updatePreview();
             syncPdfButtonsState();
         }
 
         paperSizeSelect.addEventListener('change', updatePreview);
-        photoSizeSelect.addEventListener('change', updatePreview);
+        photoSizeSelect.addEventListener('change', () => {
+            syncPhotoSizeModeUI();
+            updatePreview();
+        });
 
         function getBasePhotoSize() {
             if (isCustomSizeActive) {
                 return { width: parseFloat(customWidth.value)*10 || 100, height: parseFloat(customHeight.value)*10 || 150 };
             }
-            const b = photos[photoSizeSelect.value];
+            if (photoSizeSelect.value === 'custom') {
+                return {
+                    width: Math.max(5, (parseFloat(inlineCustomW.value) || 10) * 10),
+                    height: Math.max(5, (parseFloat(inlineCustomH.value) || 15) * 10)
+                };
+            }
+            const b = photos[photoSizeSelect.value] || photos['10x15'];
             return { width: b.width, height: b.height };
         }
 
@@ -1571,7 +1820,7 @@
             const paper = papers[paperSizeSelect.value];
             const pSize = getBasePhotoSize();
             
-            const margin = isCustomSizeActive ? 5 : 0;
+            const margin = (isCustomSizeActive || photoSizeSelect.value === 'custom') ? 5 : 0;
             const usableWidth = paper.width - (margin * 2);
             const usableHeight = paper.height - (margin * 2);
 
@@ -1592,7 +1841,7 @@
             return { paper, cols, rows, perPage, photoW: pSize.width, photoH: pSize.height, marginLeft, marginTop };
         }
 
-        async function getRotatedImage(imgData) {
+        async function getRotatedImage(imgData, forceExtraRotate = false) {
             return new Promise((resolve) => {
                 const img = new Image();
                 const activeSource = (imgData.mode === 'crop' && imgData.croppedSrc) ? imgData.croppedSrc : imgData.src;
@@ -1772,6 +2021,82 @@
             return sheet;
         }
 
+        async function renderMultiSizePreview() {
+            const { paper, pages, totalPieces } = packMultiSizePages();
+            const scaleFactor = getPreviewScaleFactor();
+            const globalScalePct = parseInt(scaleRange.value) / 100;
+
+            statsInfo.textContent = `Vários Tamanhos | ${totalPieces} unidade(s) | ${pages.length} folha(s) ${paper.name} (Margem 5mm)`;
+
+            for (let pIdx = 0; pIdx < pages.length; pIdx++) {
+                const pageData = pages[pIdx];
+                const sheet = document.createElement('div');
+                sheet.className = 'sheet-preview relative overflow-hidden mb-8 shrink-0';
+                sheet.style.backgroundColor = sheetBgColor.value;
+                sheet.style.width = `${paper.width * scaleFactor}px`;
+                sheet.style.height = `${paper.height * scaleFactor}px`;
+
+                const badge = document.createElement('div');
+                badge.className = 'absolute top-2 left-2 bg-[#10b981] text-[#052e16] text-[10px] font-bold px-2.5 py-0.5 rounded z-20 shadow';
+                badge.textContent = `📄 Folha ${pIdx + 1} de ${pages.length} (${pageData.items.length} item/itens)`;
+                sheet.appendChild(badge);
+
+                for (const item of pageData.items) {
+                    const imgData = item.imgData;
+                    const cell = document.createElement('div');
+                    cell.className = 'absolute flex items-center justify-center overflow-hidden group';
+                    cell.style.left = `${item.x * scaleFactor}px`;
+                    cell.style.top = `${item.y * scaleFactor}px`;
+                    cell.style.width = `${item.w * scaleFactor}px`;
+                    cell.style.height = `${item.h * scaleFactor}px`;
+                    cell.style.backgroundColor = bleedBgColor.value;
+                    cell.style.border = '0.5px dashed #cbd5e1';
+
+                    const cropMarks = document.createElement('div');
+                    cropMarks.className = 'crop-marks';
+                    cropMarks.innerHTML = `
+                        <div class="corner-tl"></div>
+                        <div class="corner-tr"></div>
+                        <div class="corner-bl"></div>
+                        <div class="corner-br"></div>
+                    `;
+                    cell.appendChild(cropMarks);
+
+                    const img = document.createElement('img');
+                    let imgSrc = (imgData.mode === 'crop' && imgData.croppedSrc) ? imgData.croppedSrc : imgData.src;
+                    const effRotated = Boolean(imgData.isRotated) !== Boolean(item.autoRotated);
+
+                    if (effRotated) {
+                        const tmp = { ...imgData, isRotated: true };
+                        imgSrc = await getRotatedImage(tmp);
+                        img.src = imgSrc;
+                    } else {
+                        img.src = imgSrc;
+                        img.style.transform = imgData.flipped ? 'scaleX(-1)' : 'none';
+                    }
+
+                    const pctW = globalScalePct * 100;
+                    const pctH = globalScalePct * 100;
+                    img.className = 'absolute select-none pointer-events-none ' + (imgData.mode === 'fit' ? 'object-fill' : 'object-contain');
+                    img.style.width = `${pctW}%`;
+                    img.style.height = `${pctH}%`;
+                    img.style.left = `${(100 - pctW) / 2}%`;
+                    img.style.top = `${(100 - pctH) / 2}%`;
+
+                    cell.appendChild(img);
+
+                    const label = document.createElement('div');
+                    label.className = 'absolute bottom-0.5 left-0.5 bg-black/60 text-white text-[8px] px-1 rounded pointer-events-none opacity-0 group-hover:opacity-100 transition';
+                    label.textContent = `${(item.w / 10).toFixed(1)}x${(item.h / 10).toFixed(1)}cm`;
+                    cell.appendChild(label);
+
+                    sheet.appendChild(cell);
+                }
+
+                previewContainer.appendChild(sheet);
+            }
+        }
+
         function getFrontBackSheetsSpec() {
             const specs = [];
             const activeFront = frontItem || loadedImages[0];
@@ -1840,9 +2165,14 @@
             }
 
             clearAllFilesBtn.classList.remove('hidden');
-            const layout = calculateLayout();
             previewContainer.innerHTML = '';
 
+            if (isMultiSizeMode()) {
+                await renderMultiSizePreview();
+                return;
+            }
+
+            const layout = calculateLayout();
             const qtyVal = parseInt(customQty.value);
             const isMultiplicatorMode = isCustomSizeActive && qtyVal > 0;
             const scaleFactor = getPreviewScaleFactor();
@@ -1925,6 +2255,7 @@
                             e.stopPropagation();
                             loadedImages.splice(dataIndex, 1);
                             syncFrontBackFromLoadedImages();
+                            if (isMultiSizeMode()) renderMultiSizeControls();
                             updatePreview();
                             syncPdfButtonsState();
                         };
@@ -2098,12 +2429,12 @@
             cropModal.classList.add('hidden');
         };
 
-        async function buildCellCanvas({ imgData, layout, resMultiplier, scalePct, bleedColor, withCropMarks }) {
+        async function buildCellCanvas({ imgData, cellWMm, cellHMm, resMultiplier, scalePct, bleedColor, withCropMarks, extraRotate = false }) {
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d');
             
-            canvas.width = Math.round(layout.photoW * resMultiplier);
-            canvas.height = Math.round(layout.photoH * resMultiplier);
+            canvas.width = Math.round(cellWMm * resMultiplier);
+            canvas.height = Math.round(cellHMm * resMultiplier);
 
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
@@ -2116,12 +2447,13 @@
             img.src = baseSrc;
             await new Promise(r => { img.onload = r; });
 
+            const effRotated = Boolean(imgData.isRotated) !== Boolean(extraRotate);
             const cellW = canvas.width * scalePct;
             const cellH = canvas.height * scalePct;
             const natW = imgData.naturalW || img.naturalWidth || 1000;
             const natH = imgData.naturalH || img.naturalHeight || 1000;
-            const effNatW = imgData.isRotated ? natH : natW;
-            const effNatH = imgData.isRotated ? natW : natH;
+            const effNatW = effRotated ? natH : natW;
+            const effNatH = effRotated ? natW : natH;
 
             let renderW, renderH;
             if (imgData.mode === 'fit') {
@@ -2134,19 +2466,19 @@
             }
 
             const previewBaseScale = getPreviewScaleFactor();
-            const offsetXPt = ((imgData.offsetX || 0) / previewBaseScale) * (resMultiplier / layout.photoW);
-            const offsetYPt = ((imgData.offsetY || 0) / previewBaseScale) * (resMultiplier / layout.photoH);
+            const offsetXPt = ((imgData.offsetX || 0) / previewBaseScale) * (resMultiplier / cellWMm);
+            const offsetYPt = ((imgData.offsetY || 0) / previewBaseScale) * (resMultiplier / cellHMm);
 
             const centerX = (canvas.width / 2) + offsetXPt;
             const centerY = (canvas.height / 2) + offsetYPt;
 
             ctx.save();
             ctx.translate(centerX, centerY);
-            if (imgData.isRotated) ctx.rotate(Math.PI / 2);
+            if (effRotated) ctx.rotate(Math.PI / 2);
             if (imgData.flipped) ctx.scale(-1, 1);
 
-            const drawW = imgData.isRotated ? renderH : renderW;
-            const drawH = imgData.isRotated ? renderW : renderH;
+            const drawW = effRotated ? renderH : renderW;
+            const drawH = effRotated ? renderW : renderH;
             ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
             ctx.restore();
 
@@ -2170,6 +2502,155 @@
             const g = parseInt(clean.substring(2, 4), 16) / 255;
             const b = parseInt(clean.substring(4, 6), 16) / 255;
             return PDFLib.rgb(isNaN(r) ? 1 : r, isNaN(g) ? 1 : g, isNaN(b) ? 1 : b);
+        }
+
+        async function exportMultiSizePdf({ resMultiplier, jpegQuality, suffix }) {
+            const { paper, pages } = packMultiSizePages();
+            const mmToPt = 2.834645669;
+            const globalScalePct = parseInt(scaleRange.value) / 100;
+            const allVector = window.PDFLib && pages.every(p => p.items.every(it => it.imgData.isVectorPdf && it.imgData.pdfBytes && it.imgData.mode !== 'crop'));
+
+            if (allVector) {
+                const outPdf = await PDFLib.PDFDocument.create();
+                const pageWpt = paper.width * mmToPt;
+                const pageHpt = paper.height * mmToPt;
+                const embeddedCache = new Map();
+
+                for (const p of pages) {
+                    const page = outPdf.addPage([pageWpt, pageHpt]);
+                    page.drawRectangle({ x: 0, y: 0, width: pageWpt, height: pageHpt, color: hexToPdfRgb(sheetBgColor.value) });
+
+                    for (const it of p.items) {
+                        const imgData = it.imgData;
+                        const cellX = it.x * mmToPt;
+                        const cellWpt = it.w * mmToPt;
+                        const cellHpt = it.h * mmToPt;
+                        const cellYBottom = pageHpt - (it.y * mmToPt) - cellHpt;
+
+                        page.drawRectangle({ x: cellX, y: cellYBottom, width: cellWpt, height: cellHpt, color: hexToPdfRgb(bleedBgColor.value) });
+
+                        const cacheKey = `${imgData.name}_${imgData.pdfPageIndex}`;
+                        let cached = embeddedCache.get(cacheKey);
+                        if (!cached) {
+                            const srcDoc = await PDFLib.PDFDocument.load(imgData.pdfBytes);
+                            const [copied] = await outPdf.copyPages(srcDoc, [imgData.pdfPageIndex]);
+                            const box = copied.getCropBox() || copied.getMediaBox();
+                            const embeddedPage = await outPdf.embedPage(copied, { left: box.x, bottom: box.y, right: box.x + box.width, top: box.y + box.height });
+                            cached = { embeddedPage, width: box.width, height: box.height };
+                            embeddedCache.set(cacheKey, cached);
+                        }
+
+                        const { embeddedPage, width: rawW, height: rawH } = cached;
+                        const innerW = cellWpt * globalScalePct;
+                        const innerH = cellHpt * globalScalePct;
+                        const rotated = Boolean(imgData.isRotated) !== Boolean(it.autoRotated);
+                        const effW = rotated ? rawH : rawW;
+                        const effH = rotated ? rawW : rawH;
+                        let drawW, drawH;
+                        if (imgData.mode === 'fit') {
+                            drawW = innerW;
+                            drawH = innerH;
+                        } else {
+                            const fitScale = Math.min(innerW / effW, innerH / effH);
+                            drawW = effW * fitScale;
+                            drawH = effH * fitScale;
+                        }
+
+                        const centerX = cellX + cellWpt / 2;
+                        const centerY = cellYBottom + cellHpt / 2;
+
+                        page.pushOperators(
+                            PDFLib.pushGraphicsState(),
+                            PDFLib.moveTo(cellX, cellYBottom),
+                            PDFLib.lineTo(cellX + cellWpt, cellYBottom),
+                            PDFLib.lineTo(cellX + cellWpt, cellYBottom + cellHpt),
+                            PDFLib.lineTo(cellX, cellYBottom + cellHpt),
+                            PDFLib.closePath(),
+                            PDFLib.clip(),
+                            PDFLib.endPath()
+                        );
+
+                        const flipX = Boolean(imgData.flipped);
+                        if (!rotated) {
+                            page.drawPage(embeddedPage, {
+                                x: flipX ? centerX + drawW / 2 : centerX - drawW / 2,
+                                y: centerY - drawH / 2,
+                                xScale: (flipX ? -1 : 1) * (drawW / rawW),
+                                yScale: drawH / rawH
+                            });
+                        } else {
+                            page.drawPage(embeddedPage, {
+                                x: centerX - drawW / 2,
+                                y: flipX ? centerY - drawH / 2 : centerY + drawH / 2,
+                                xScale: (flipX ? -1 : 1) * (drawH / rawW),
+                                yScale: drawW / rawH,
+                                rotate: PDFLib.degrees(-90)
+                            });
+                        }
+                        page.pushOperators(PDFLib.popGraphicsState());
+
+                        const len = 8;
+                        const markColor = PDFLib.rgb(0.61, 0.64, 0.69);
+                        const x0 = cellX, x1 = cellX + cellWpt, yBot = cellYBottom, yTop = cellYBottom + cellHpt;
+                        page.drawLine({ start: { x: x0, y: yTop - len }, end: { x: x0, y: yTop }, thickness: 0.5, color: markColor });
+                        page.drawLine({ start: { x: x0, y: yTop }, end: { x: x0 + len, y: yTop }, thickness: 0.5, color: markColor });
+                        page.drawLine({ start: { x: x1 - len, y: yTop }, end: { x: x1, y: yTop }, thickness: 0.5, color: markColor });
+                        page.drawLine({ start: { x: x1, y: yTop }, end: { x: x1, y: yTop - len }, thickness: 0.5, color: markColor });
+                        page.drawLine({ start: { x: x0, y: yBot + len }, end: { x: x0, y: yBot }, thickness: 0.5, color: markColor });
+                        page.drawLine({ start: { x: x0, y: yBot }, end: { x: x0 + len, y: yBot }, thickness: 0.5, color: markColor });
+                        page.drawLine({ start: { x: x1 - len, y: yBot }, end: { x: x1, y: yBot }, thickness: 0.5, color: markColor });
+                        page.drawLine({ start: { x: x1, y: yBot }, end: { x: x1, y: yBot + len }, thickness: 0.5, color: markColor });
+                    }
+                }
+
+                const pdfBytesOut = await outPdf.save();
+                const blob = new Blob([pdfBytesOut], { type: 'application/pdf' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `varios_tamanhos_${paper.name}${suffix}_vetor.pdf`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 3000);
+                return;
+            }
+
+            // Fallback Raster (pdfMake com absolutePosition)
+            const content = [];
+            for (let pIdx = 0; pIdx < pages.length; pIdx++) {
+                const p = pages[pIdx];
+                for (const it of p.items) {
+                    const cellCanvas = await buildCellCanvas({
+                        imgData: it.imgData,
+                        cellWMm: it.w,
+                        cellHMm: it.h,
+                        resMultiplier,
+                        scalePct: globalScalePct,
+                        bleedColor: bleedBgColor.value,
+                        withCropMarks: true,
+                        extraRotate: it.autoRotated
+                    });
+                    content.push({
+                        image: cellCanvas.toDataURL(it.imgData.isVectorPdf ? 'image/png' : 'image/jpeg', jpegQuality),
+                        width: it.w * mmToPt,
+                        height: it.h * mmToPt,
+                        absolutePosition: { x: it.x * mmToPt, y: it.y * mmToPt }
+                    });
+                }
+                if (pIdx < pages.length - 1) {
+                    content.push({ text: '', pageBreak: 'after' });
+                }
+            }
+
+            pdfMake.createPdf({
+                pageSize: { width: paper.width * mmToPt, height: paper.height * mmToPt },
+                pageOrientation: 'portrait',
+                pageMargins: [0, 0, 0, 0],
+                background: () => [{
+                    canvas: [{ type: 'rect', x: 0, y: 0, w: paper.width * mmToPt, h: paper.height * mmToPt, color: sheetBgColor.value }]
+                }],
+                content,
+                defaultStyle: { font: 'Roboto' }
+            }).download(`varios_tamanhos_${paper.name}${suffix}.pdf`);
         }
 
         async function tryExportNativeVectorPdf(pagesList, layout, fileName) {
@@ -2289,7 +2770,6 @@
                             yScale: sy
                         });
                     } else {
-                        // Rotação 90° horária alinhada ao centro da célula no sistema de coordenadas PDF
                         const sx = (flipX ? -1 : 1) * (drawH / rawW);
                         const sy = drawW / rawH;
                         const xPos = centerX - (drawW / 2);
@@ -2346,6 +2826,11 @@
             generateOptimizedPdfBtn.innerHTML = '<span>⏳</span> <span>Processando...</span>';
 
             try {
+                if (isMultiSizeMode()) {
+                    await exportMultiSizePdf({ resMultiplier, jpegQuality, suffix });
+                    return;
+                }
+
                 const layout = calculateLayout();
                 const mmToPt = 2.83465;
                 const globalScalePct = parseInt(scaleRange.value) / 100;
@@ -2381,7 +2866,8 @@
                         for (let i = 0; i < layout.perPage; i++) {
                             const cellCanvas = await buildCellCanvas({
                                 imgData: p.imgData,
-                                layout,
+                                cellWMm: layout.photoW,
+                                cellHMm: layout.photoH,
                                 resMultiplier,
                                 scalePct: p.scalePct,
                                 bleedColor: p.bleedColor,
@@ -2494,7 +2980,8 @@
 
                         const cellCanvas = await buildCellCanvas({
                             imgData,
-                            layout,
+                            cellWMm: layout.photoW,
+                            cellHMm: layout.photoH,
                             resMultiplier,
                             scalePct: globalScalePct,
                             bleedColor: bleedBgColor.value,
