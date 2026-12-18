@@ -807,10 +807,9 @@
             });
         }
 
-        // Algoritmo Shelf Packing com auto-rotação para aproveitar ao máximo a folha
         function packMultiSizePages() {
             const paper = papers[paperSizeSelect.value];
-            const margin = 5; // 5mm de margem de segurança
+            const margin = 5;
             const usableW = paper.width - (margin * 2);
             const usableH = paper.height - (margin * 2);
 
@@ -830,7 +829,6 @@
                 }
             });
 
-            // Ordena pelos maiores (altura decrescente) para empacotamento mais compacto
             expanded.sort((a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h) || b.area - a.area);
 
             const pages = [];
@@ -839,14 +837,12 @@
             for (const piece of expanded) {
                 let placed = false;
 
-                // Tenta encaixar em páginas já existentes primeiro (para jogar tudo em 1 folha se couber)
                 for (const p of pages) {
                     const orientations = [
                         { w: piece.w, h: piece.h, autoRotated: false },
                         { w: piece.h, h: piece.w, autoRotated: true }
                     ];
 
-                    // Tenta encaixar na prateleira atual
                     for (const o of orientations) {
                         if (p.x + o.w <= paper.width - margin + 0.01 && p.y + o.h <= paper.height - margin + 0.01) {
                             p.items.push({
@@ -866,7 +862,6 @@
                     }
                     if (placed) break;
 
-                    // Tenta abrir uma nova prateleira na mesma página
                     const nextY = p.y + p.shelfH;
                     for (const o of orientations) {
                         if (margin + o.w <= paper.width - margin + 0.01 && nextY + o.h <= paper.height - margin + 0.01) {
@@ -1841,7 +1836,7 @@
             return { paper, cols, rows, perPage, photoW: pSize.width, photoH: pSize.height, marginLeft, marginTop };
         }
 
-        async function getRotatedImage(imgData, forceExtraRotate = false) {
+        async function getRotatedImage(imgData) {
             return new Promise((resolve) => {
                 const img = new Image();
                 const activeSource = (imgData.mode === 'crop' && imgData.croppedSrc) ? imgData.croppedSrc : imgData.src;
@@ -2226,7 +2221,7 @@
                         ? (viewIndex === 0 ? '📄 PÁGINA 1: COM LINHA DE CORTE' : '📄 PÁGINA 2: SEM LINHA')
                         : null,
                     showGridBorders: !(isMultiplicatorMode && viewIndex === 1),
-                    showCropMarks: !isMultiplicatorMode || viewIndex === 0,
+                    showCropMarks: true,
                     getCellArtConfig: (i) => {
                         const actualIdx = startIndex + i;
                         if (actualIdx >= endIndex) return null;
@@ -2614,7 +2609,6 @@
                 return;
             }
 
-            // Fallback Raster (pdfMake com absolutePosition)
             const content = [];
             for (let pIdx = 0; pIdx < pages.length; pIdx++) {
                 const p = pages[pIdx];
@@ -2927,7 +2921,7 @@
                 for (let passIndex = 0; passIndex < totalPasses; passIndex++) {
                     const startIndex = isMultiplicatorMode ? 0 : (passIndex * layout.perPage);
                     const endIndex = isMultiplicatorMode ? layout.perPage : Math.min(startIndex + layout.perPage, loadedImages.length);
-                    const hasCropMarks = isMultiplicatorMode && passIndex === 0;
+                    const hasCropMarks = isMultiplicatorMode ? (passIndex === 0) : true;
                     const pageCells = [];
                     for (let i = startIndex; i < endIndex; i++) {
                         const dataIndex = isMultiplicatorMode ? 0 : i;
@@ -2971,7 +2965,7 @@
                     let currentRow = [];
                     const startIndex = isMultiplicatorMode ? 0 : (passIndex * layout.perPage);
                     const endIndex = isMultiplicatorMode ? layout.perPage : Math.min(startIndex + layout.perPage, loadedImages.length);
-                    const hasCropMarks = isMultiplicatorMode && passIndex === 0;
+                    const hasCropMarks = isMultiplicatorMode ? (passIndex === 0) : true;
 
                     for (let i = startIndex; i < endIndex; i++) {
                         const dataIndex = isMultiplicatorMode ? 0 : i;
