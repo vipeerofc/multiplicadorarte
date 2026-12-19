@@ -625,6 +625,22 @@
             '30x40': { width: 300, height: 400 }
         };
 
+        function formatCm(mm) {
+            const cm = mm / 10;
+            return Number.isInteger(cm) ? String(cm) : cm.toFixed(1);
+        }
+
+        function getNextFileName(medida, quantidade, ext = 'pdf') {
+            const storageKey = 'impactHausSaveSeq';
+            const currentSeq = parseInt(localStorage.getItem(storageKey), 10) || 0;
+            const nextSeq = currentSeq + 1;
+            localStorage.setItem(storageKey, String(nextSeq));
+
+            const seqFormatted = String(nextSeq).padStart(4, '0');
+            const cleanMedida = String(medida).replace(/\s+/g, '');
+            return `${cleanMedida}_${quantidade}_${seqFormatted}.${ext}`;
+        }
+
         let loadedImages = []; 
         let isCustomSizeActive = false;
         let isFrontBackActive = false;
@@ -1685,7 +1701,7 @@
             }
 
             const link = document.createElement('a');
-            link.download = `mosaico-${wCm}x${hCm}cm-300dpi.png`;
+            link.download = getNextFileName(`${wCm}x${hCm}cm`, mosaicCellsData.length, 'png');
             link.href = canvas.toDataURL('image/png');
             link.click();
         });
@@ -2500,7 +2516,8 @@
         }
 
         async function exportMultiSizePdf({ resMultiplier, jpegQuality, suffix }) {
-            const { paper, pages } = packMultiSizePages();
+            const { paper, pages, totalPieces } = packMultiSizePages();
+            const fileNameOut = getNextFileName('VariosTamanhos', totalPieces, 'pdf');
             const mmToPt = 2.834645669;
             const globalScalePct = parseInt(scaleRange.value) / 100;
             const allVector = window.PDFLib && pages.every(p => p.items.every(it => it.imgData.isVectorPdf && it.imgData.pdfBytes && it.imgData.mode !== 'crop'));
@@ -2603,7 +2620,7 @@
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = `varios_tamanhos_${paper.name}${suffix}_vetor.pdf`;
+                a.download = fileNameOut;
                 a.click();
                 setTimeout(() => URL.revokeObjectURL(url), 3000);
                 return;
@@ -2644,7 +2661,7 @@
                 }],
                 content,
                 defaultStyle: { font: 'Roboto' }
-            }).download(`varios_tamanhos_${paper.name}${suffix}.pdf`);
+            }).download(fileNameOut);
         }
 
         async function tryExportNativeVectorPdf(pagesList, layout, fileName) {
@@ -2831,6 +2848,10 @@
                 const qtyVal = parseInt(customQty.value);
                 const isMultiplicatorMode = isCustomSizeActive && qtyVal > 0;
 
+                const medidaStr = `${formatCm(layout.photoW)}x${formatCm(layout.photoH)}cm`;
+                const qtdTotal = isMultiplicatorMode ? qtyVal : loadedImages.length;
+                const fileNameOut = getNextFileName(medidaStr, qtdTotal, 'pdf');
+
                 if (isMultiplicatorMode && isFrontBackActive) {
                     const pagesToBuild = getFrontBackSheetsSpec();
                     const vectorPages = pagesToBuild.map(p => ({
@@ -2846,7 +2867,7 @@
                     const exportedVector = await tryExportNativeVectorPdf(
                         vectorPages,
                         layout,
-                        `multiplicador_frente_verso_${layout.paper.name}${suffix}_vetor.pdf`
+                        fileNameOut
                     );
                     if (exportedVector) return;
 
@@ -2912,7 +2933,7 @@
                         }],
                         content: fbContent,
                         defaultStyle: { font: 'Roboto' }
-                    }).download(`multiplicador_frente_verso_${layout.paper.name}${suffix}.pdf`);
+                    }).download(fileNameOut);
                     return;
                 }
 
@@ -2938,14 +2959,10 @@
                     });
                 }
 
-                const baseName = isMultiplicatorMode 
-                    ? `gabarito_multiplicador_2_paginas_${layout.paper.name}` 
-                    : `imposicao_completa_${layout.paper.name}`;
-
                 const exportedVector = await tryExportNativeVectorPdf(
                     vectorPagesList,
                     layout,
-                    `${baseName}${suffix}_vetor.pdf`
+                    fileNameOut
                 );
                 if (exportedVector) return;
 
@@ -3022,7 +3039,7 @@
                     }
                 }
 
-                pdfMake.createPdf(docDefinition).download(`${baseName}${suffix}.pdf`);
+                pdfMake.createPdf(docDefinition).download(fileNameOut);
             } finally {
                 generatePdfBtn.textContent = origMaxText;
                 generateOptimizedPdfBtn.innerHTML = origOptHTML;
